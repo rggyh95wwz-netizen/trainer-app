@@ -35,17 +35,22 @@ function platz(id) {
   l.rest ??= dauer(block);
   const anzeige = el('div', { class: 'uhr', role: 'timer' }), hinweis = el('p', { class: 'leise', role: 'status' });
   const gehe = i => { l.i = i; l.folgen = false; l.rest = dauer(g[i]); l.ende = null; l.gemeldet = false; platz(id); scrollTo(0, 0); };
-  const los = el('button', { type: 'button', onclick: () => { if (l.ende) { l.rest = Math.max(0, (l.ende - Date.now()) / 1000); l.ende = null; } else l.ende = Date.now() + l.rest * 1000; tick(); } });
-  const inhalte = block.map(teilInhalt), naechster = g[l.i + 1];
-  const folgenMoeglich = nachUhr(t, g);
+  /* Ein Knopf für alles: starten, anhalten, weiterlaufen. Folgt die Anzeige der Uhrzeit, hält er sie an. */
+  const los = el('button', { type: 'button', class: 'riesig', onclick: () => {
+    if (l.folgen) { const p = nachUhr(t, g); l.folgen = false; if (p?.i === l.i) l.rest = p.rest; else if (p?.vorher) { l.rest = dauer(block); l.ende = Date.now() + l.rest * 1000; } return platz(id); }
+    if (l.ende) { l.rest = (l.ende - Date.now()) / 1000; l.ende = null; } else l.ende = Date.now() + l.rest * 1000; tick();
+  } });
+  const inhalte = block.map(x => teilInhalt(x, true)), naechster = g[l.i + 1], folgenMoeglich = nachUhr(t, g), schluss = letzter && !t.vorlage && meins(t);
+  const segmente = el('div', { class: 'segmente', 'aria-hidden': 'true' }, ...g.map((s, i) => { const e = el('span', { class: i < l.i ? 'war' : i === l.i ? 'jetzt' : '' }); e.style.flexGrow = Math.max(1, dauer(s)); return e; }));
 
-  zeige(kopf(teilTitel(block[0]) || blockName(block[0]), `#training/${id}`, 'Training'),
-    el('p', { class: 'leise' }, `${blockName(block[0])} · Teil ${l.i + 1} von ${g.length}`), anzeige, hinweis,
-    l.folgen ? null : los,
-    !l.folgen && folgenMoeglich ? el('button', { type: 'button', class: 'zweit', onclick: () => { l.folgen = true; l.ende = null; l.i = nachUhr(t, g)?.i ?? l.i; platz(id); } }, 'Der Uhrzeit folgen') : null,
-    el('div', { class: 'paar' }, el('button', { type: 'button', class: 'zweit', disabled: l.i === 0, onclick: () => gehe(l.i - 1) }, 'Zurück'), el('button', { type: 'button', class: 'zweit', disabled: letzter, onclick: () => gehe(l.i + 1) }, 'Weiter')),
-    ...inhalte.flatMap((x, i) => [i ? el('h2', { class: 'dazu' }, `Dazu: ${teilTitel(block[i]) || blockName(block[i])}`) : null, x.leer ? null : x.feld]),
-    el('p', { class: 'leise danach' }, naechster ? `Danach: ${teilTitel(naechster[0]) || blockName(naechster[0])}` : 'Das ist der letzte Teil.'));
+  zeige(el('header', { class: 'platzkopf' }, el('a', { class: 'rund', href: t.vorlage ? `#training/${id}` : '#', 'aria-label': 'Platzansicht schliessen' }, icon('zu')), el('strong', {}, `Teil ${l.i + 1} von ${g.length}`), themaKnopf()), segmente,
+    el('div', { class: 'platz' }, el('div', { class: 'platzuhr' }, anzeige, hinweis,
+      !l.folgen && folgenMoeglich && !folgenMoeglich.fertig ? el('button', { type: 'button', class: 'text', onclick: () => { const p = nachUhr(t, g); l.folgen = true; l.ende = null; l.gemeldet = false; l.i = p?.i ?? 0; l.rest = null; platz(id); } }, 'Der Uhrzeit folgen') : null),
+    el('div', { class: 'platzinhalt' }, el('p', { class: 'leise' }, blockName(block[0])), el('h1', { tabindex: '-1' }, teilTitel(block[0]) || blockName(block[0])),
+      ...inhalte.flatMap((x, i) => [i ? el('h2', { class: 'dazu' }, `Dazu: ${teilTitel(block[i]) || blockName(block[i])}`) : null, x.leer ? null : x.feld]))),
+    el('div', { class: 'fuss' }, el('p', { class: 'leise danach' }, naechster ? `Danach: ${teilTitel(naechster[0]) || blockName(naechster[0])}` : 'Letzter Teil'),
+      el('div', { class: 'reihe' }, el('button', { type: 'button', class: 'viereck gross', 'aria-label': 'Vorheriger Teil', disabled: l.i === 0, onclick: () => gehe(l.i - 1) }, icon('links')), los,
+        schluss ? el('a', { class: 'viereck gross', href: `#rueckblick/${id}`, 'aria-label': 'Zum Rückblick' }, icon('haken')) : el('button', { type: 'button', class: 'viereck gross', 'aria-label': 'Nächster Teil', disabled: letzter, onclick: () => gehe(l.i + 1) }, icon('rechts')))));
   skizzenZeigen(inhalte.flatMap(x => x.bilder));
 
   function tick() {
@@ -53,6 +58,7 @@ function platz(id) {
     if (l.folgen) {
       const p = nachUhr(t, g);
       if (!p) { l.folgen = false; return platz(id); }
+      los.textContent = p.vorher ? 'Jetzt starten' : 'Pause'; los.hidden = !!p.fertig;
       if (p.vorher) { anzeige.textContent = p.vorher >= 3600 ? `${Math.floor(p.vorher / 3600)}:${minSek(p.vorher % 3600)}` : minSek(p.vorher); hinweis.textContent = `Beginn um ${uhr(beginnMinuten(t))} Uhr`; return; }
       if (p.fertig) { if (!l.gemeldet) { l.gemeldet = true; signal(); } anzeige.textContent = '00:00'; hinweis.textContent = 'Das Training ist zu Ende.'; return; }
       if (p.i !== l.i) { l.i = p.i; l.rest = null; signal(); platz(id); return scrollTo(0, 0); }

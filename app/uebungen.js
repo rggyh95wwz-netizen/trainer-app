@@ -3,7 +3,7 @@
 const TEILE = { ein: 'Einleitung', p1: 'Aufwärmen', p2: 'Aktivierung', p3: 'Explosivität', sf: 'Spielform', ue: 'Übung', spiel: 'Spiel', aus: 'Ausklang' };
 const FOKUS = { TE: 'Technik', TA: 'Taktik', PE: 'Persönlichkeit', AT: 'Athletik' };
 const SEITE = 30;
-const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '' };
+const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '' };
 let bib;   // siehe datenSetzen()
 let filter = { ...LEER }, gezeigt = SEITE;
 
@@ -75,54 +75,76 @@ async function skizzenZeigen(alleBilder) {
 const skizze = (pfad, alt) => el('img', { 'data-pfad': pfad, alt, loading: 'lazy', decoding: 'async',
   onerror: e => { links.delete(pfad); e.target.replaceWith(el('span', { class: 'leise' }, 'Skizze nicht geladen')); } });
 
-function karte(u, wohin = `#uebung/`) {
+/* auswahl beim Planen: wohin (Link zur Ansicht) oder nehmen (Klick setzt die Übung ein). */
+function karte(u, auswahl) {
   const w = wertung(u.id), bild = u.skizzen[0] ? skizze(u.skizzen[0], '') : null;
   const marken = [w.favorit_kinder ? 'Favorit Kinder' : null, w.favorit_jugend ? 'Favorit Jugend' : null, u.gesperrt ? 'Gesperrt' : null].filter(Boolean);
-  return el('li', {}, el('a', { class: 'karte', href: wohin + encodeURIComponent(u.id) },
-    el('span', { class: 'bild' }, bild),
+  const inhalt = [el('span', { class: 'bild' }, bild || el('span', { class: 'ohne' }, 'Ohne Skizze')),
     el('span', { class: 'text' }, el('strong', {}, u.titel),
       el('span', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u)].filter(Boolean).join(' · ')),
       w.sterne ? el('span', { class: 'sterne', role: 'img', 'aria-label': `${w.sterne} von 5 Sternen` }, '★'.repeat(w.sterne)) : null,
-      marken.length ? el('span', { class: 'marken' }, ...marken.map(m => el('span', {}, m))) : null)));
+      marken.length ? el('span', { class: 'marken' }, ...marken.map(m => el('span', {}, m))) : null)];
+  return el('li', {}, auswahl?.nehmen ? el('button', { type: 'button', class: 'karte bildkarte', onclick: () => auswahl.nehmen(u) }, ...inhalt)
+    : el('a', { class: 'karte bildkarte', href: (auswahl?.wohin || '#uebung/') + encodeURIComponent(u.id) }, ...inhalt));
 }
 
-/* auswahl: { zurueck, wohin } beim Auswählen für ein Training, sonst leer. */
-function listeZeigen(auswahl) {
-  const oben = () => auswahl ? kopf('Übung wählen', auswahl.zurueck, 'Training') : kopf('Übungen');
-  if (!bib.uebungen.length) return zeige(oben(), el('p', {}, 'Die Bibliothek ist noch leer.'),
-    bib.ich.rolle === 'inhaber' ? el('p', {}, 'Unter ', el('a', { href: '#mehr' }, 'Mehr'), ' kannst du deine Übungen einlesen.') : null);
-  const anzahl = el('p', { class: 'leise', role: 'status' }), ul = el('ul', { class: 'karten' }), mehr = el('button', { type: 'button', class: 'zweit' }, 'Mehr anzeigen');
-  let gefunden = [];
+/* Ohne Suche: Skizzenwand mit Favoriten und ein paar Übungen pro Teil, jeden Tag andere. */
+function skizzenwand(auswahl, alleVon) {
+  const anTag = Math.floor(Date.now() / 864e5), anzahl = breit.matches ? 5 : 4;
+  const gruppe = (titel, liste, setzen) => {
+    if (!liste.length) return null;
+    const mit = liste.filter(u => u.skizzen.length), quelle = mit.length >= anzahl ? mit : liste, ab = anTag * anzahl % quelle.length;
+    return el('section', { class: 'wandgruppe' }, el('div', { class: 'zeile' }, el('h2', { class: 'gross' }, titel), liste.length > anzahl ? el('button', { type: 'button', class: 'text', 'aria-label': `Alle ansehen: ${titel}`, onclick: () => alleVon(setzen) }, `Alle ${liste.length}`) : null),
+      el('ul', { class: 'wand' }, ...[...quelle.slice(ab), ...quelle.slice(0, ab)].slice(0, anzahl).map(u => karte(u, auswahl))));
+  };
+  const lieb = s => bib.uebungen.filter(u => wertung(u.id)[s]);
+  return [gruppe('Favoriten Kinder', lieb('favorit_kinder'), { nur: 'kinder' }), gruppe('Favoriten Jugend', lieb('favorit_jugend'), { nur: 'jugend' }),
+    ...['p1', 'p2', 'p3', 'ue', 'sf', 'spiel', 'aus', 'ein'].map(k => gruppe(TEILE[k], bib.uebungen.filter(u => u.teil === k), { teil: k })),
+    el('button', { type: 'button', class: 'zweit', onclick: () => alleVon({ alle: '1' }) }, `Alle ${bib.uebungen.length} Übungen anzeigen`)].filter(Boolean);
+}
+
+/* Suche, Filter und Treffer. Steht auf der Seite «Übungen», beim Auswählen und am Computer neben dem Training. */
+function uebungsFeld(auswahl) {
+  const anzahl = el('p', { class: 'leise', role: 'status' }), ul = el('ul', { class: 'wand' }), wand = el('div'), mehr = el('button', { type: 'button', class: 'zweit' }, 'Mehr anzeigen');
+  let gefunden = [], warten;
   const anhaengen = (von, bis) => {
-    const neu = gefunden.slice(von, bis).map(u => karte(u, auswahl?.wohin));
+    const neu = gefunden.slice(von, bis).map(u => karte(u, auswahl));
     ul.append(...neu); mehr.hidden = gefunden.length <= bis;
     skizzenZeigen(neu.flatMap(k => [...k.querySelectorAll('img')]));
   };
   const suchen = () => {
-    gefunden = treffer(); ul.replaceChildren(); anhaengen(0, gezeigt);
-    anzahl.textContent = gefunden.length ? `${gefunden.length} ${gefunden.length === 1 ? 'Übung' : 'Übungen'}` : 'Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.';
-    leeren.hidden = !Object.values(filter).some(Boolean);
+    const aktiv = Object.values(filter).some(Boolean); leeren.hidden = !aktiv; ul.replaceChildren(); wand.replaceChildren();
+    gefunden = treffer(); anzahl.textContent = gefunden.length ? `${gefunden.length} ${gefunden.length === 1 ? 'Übung' : 'Übungen'}` : 'Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.';
+    if (aktiv) return anhaengen(0, gezeigt);
+    mehr.hidden = true; wand.append(...skizzenwand(auswahl, setze)); skizzenZeigen([...wand.querySelectorAll('img')]);
   };
-  let warten;
-  const setze = (name, wert) => { filter[name] = wert; gezeigt = SEITE; suchen(); };
-  const feld = el('input', { id: 'suche', type: 'search', placeholder: 'zum Beispiel Pass oder 1 gegen 1', value: filter.q, autocomplete: 'off', enterkeyhint: 'search',
-    oninput: () => { clearTimeout(warten); warten = setTimeout(() => setze('q', feld.value), 150); } });
+  const setze = neu => { clearTimeout(warten); Object.assign(filter, neu); if (feld.value !== filter.q) feld.value = filter.q; gezeigt = SEITE; for (const s of node.querySelectorAll('select')) s.value = filter[s.id.slice(2)]; suchen(); if (Object.values(neu).some(Boolean) && wandWar()) node.scrollIntoView(); };
+  const wandWar = () => node.getBoundingClientRect().top < 0;
+  const feld = el('input', { id: 'suche', type: 'search', placeholder: 'Pass, 1 gegen 1 …', value: filter.q, autocomplete: 'off', enterkeyhint: 'search',
+    oninput: () => { clearTimeout(warten); warten = setTimeout(() => setze({ q: feld.value }), 150); } });
   const wahl = (name, titel, werte) => el('div', {}, el('label', { for: `f-${name}` }, titel),
-    el('select', { id: `f-${name}`, onchange: e => setze(name, e.target.value) }, el('option', { value: '' }, 'Alle'),
+    el('select', { id: `f-${name}`, onchange: e => setze({ [name]: e.target.value }) }, el('option', { value: '' }, 'Alle'),
       ...werte.map(([v, t]) => el('option', { value: v, selected: filter[name] === v }, t))));
   const gibt = spalte => new Set(bib.uebungen.map(u => u[spalte]));
   const [teile, foki, quellen] = [gibt('teil'), gibt('fokus'), gibt('quelle')];
-  const leeren = el('button', { type: 'button', class: 'text', onclick: () => { filter = { ...LEER }; gezeigt = SEITE; plaetze.delete(location.hash); listeZeigen(auswahl); } }, 'Suche und Filter leeren');
-  mehr.onclick = () => { const von = gezeigt; gezeigt += SEITE; anhaengen(von, gezeigt); ul.children[von]?.querySelector('a').focus({ preventScroll: true }); };
-  zeige(oben(),
-    el('form', { class: 'suche', role: 'search', onsubmit: e => { e.preventDefault(); feld.blur(); } }, el('label', { for: 'suche' }, 'Suchen'), feld,
-      el('div', { class: 'filter' },
+  const leeren = el('button', { type: 'button', class: 'text', onclick: () => { filter = { ...LEER }; plaetze.delete(location.hash); setze({}); } }, 'Suche und Filter leeren');
+  mehr.onclick = () => { const von = gezeigt; gezeigt += SEITE; anhaengen(von, gezeigt); ul.children[von]?.firstChild.focus({ preventScroll: true }); };
+  const node = el('div', { class: 'uebungsfeld' },
+    el('form', { class: 'suche', role: 'search', onsubmit: e => { e.preventDefault(); feld.blur(); } }, el('label', { for: 'suche', class: 'nurvorlesen' }, 'Suchen'), feld,
+      el('details', { class: 'filterfeld', open: ['teil', 'fokus', 'quelle', 'nur'].some(k => filter[k]) }, el('summary', {}, 'Filter'), el('div', { class: 'filter' },
         wahl('teil', 'Teil', Object.entries(TEILE).filter(([k]) => teile.has(k))),
         wahl('fokus', 'Fokus', Object.entries(FOKUS).filter(([k]) => foki.has(k))),
         wahl('quelle', 'Quelle', [...bib.quellen.values()].filter(q => quellen.has(q.id)).map(q => [q.id, q.name])),
-        wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst']]))),
-    el('div', { class: 'zeile' }, anzahl, leeren), ul, mehr);
+        wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst']])))),
+    el('div', { class: 'zeile' }, anzahl, leeren), wand, ul, mehr);
   suchen();
+  return { node, setze };
+}
+function listeZeigen(auswahl) {
+  const oben = auswahl ? kopf('Übung wählen', auswahl.zurueck, 'Training') : kopf('Übungen');
+  if (!bib.uebungen.length) return zeige(oben, el('p', {}, 'Die Bibliothek ist noch leer.'),
+    bib.ich.rolle === 'inhaber' ? el('p', {}, 'Unter ', el('a', { href: '#mehr' }, 'Mehr'), ' kannst du deine Übungen einlesen.') : null);
+  zeige(oben, uebungsFeld(auswahl).node);
 }
 
 const absatz = (titel, text) => {
@@ -131,11 +153,11 @@ const absatz = (titel, text) => {
 };
 
 function uebungZeigen(id, auswahl) {
-  const u = bib.nachId.get(id), zurueck = [auswahl?.zurueck || '#uebungen', 'Übungen'];
+  const u = bib.nachId.get(id), zurueck = [auswahl?.zurueck || '#uebungen', auswahl?.name || 'Übungen'];
   if (!u) return zeige(kopf('Übung', ...zurueck), el('p', {}, 'Diese Übung gibt es nicht oder sie ist gesperrt.'));
   const bilder = u.skizzen.map((p, i) => skizze(p, u.skizzen.length > 1 ? `Skizze ${i + 1} zu ${u.titel}` : `Skizze zu ${u.titel}`));
   zeige(kopf(u.titel, ...zurueck),
-    auswahl ? el('button', { type: 'button', onclick: auswahl.nehmen }, 'Diese Übung nehmen') : null,
+    auswahl?.nehmen ? el('button', { type: 'button', class: 'riesig', onclick: auswahl.nehmen }, 'Diese Übung nehmen') : null,
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')),
     bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null,
     u.video ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null,
@@ -145,33 +167,35 @@ function uebungZeigen(id, auswahl) {
   skizzenZeigen(bilder); $('#ansicht h1').focus({ preventScroll: true });
 }
 
-function wertungsfeld(u) {
-  const status = el('p', { class: 'leise', role: 'status' }), feld = el('section', { class: 'kasten' });
-  const speichern = async (aenderung, fertig) => {
-    const alt = wertung(u.id), neu = { ...alt, ...aenderung };
-    wertungMerken(u.id, neu); if (!('kommentar' in aenderung)) malen(fertig);
-    status.textContent = 'Wird gespeichert …';
-    const { error } = await db.from('bewertungen').upsert({ person: bib.ich.id, uebung_id: u.id, sterne: neu.sterne, favorit_kinder: neu.favorit_kinder, favorit_jugend: neu.favorit_jugend, kommentar: neu.kommentar }, { onConflict: 'person,uebung_id' });
-    if (error && bib.wertung.get(u.id) === neu) { wertungMerken(u.id, alt); if (!('kommentar' in aenderung)) malen(fertig); }
-    status.textContent = error ? fehlertext(error) : 'Gespeichert.';
+/* Sofort anzeigen, dann speichern. Bei einem Fehler gilt wieder der alte Stand. */
+async function bewerten(id, aenderung) {
+  const alt = wertung(id), neu = { ...alt, ...aenderung }; wertungMerken(id, neu);
+  const { error } = await db.from('bewertungen').upsert({ person: bib.ich.id, uebung_id: id, sterne: neu.sterne, favorit_kinder: neu.favorit_kinder, favorit_jugend: neu.favorit_jugend, kommentar: neu.kommentar }, { onConflict: 'person,uebung_id' });
+  if (error && bib.wertung.get(id) === neu) wertungMerken(id, alt);
+  return error;
+}
+async function bewertenMelden(id, aenderung, status, malen) {
+  const p = bewerten(id, aenderung); malen?.(); status.textContent = 'Wird gespeichert …';
+  const fehler = await p; if (fehler) malen?.(); status.textContent = fehler ? fehlertext(fehler) : 'Gespeichert.';
+}
+function sternReihe(u, status) {
+  const reihe = el('div', { class: 'sternwahl', role: 'group', 'aria-label': `Bewertung von ${u.titel}` });
+  const malen = fokus => {
+    const n0 = wertung(u.id).sterne;
+    reihe.replaceChildren(...[1, 2, 3, 4, 5].map(n => el('button', { type: 'button', class: 'stern', 'aria-pressed': String(n0 === n), 'aria-label': `${n} ${n === 1 ? 'Stern' : 'Sterne'}`,
+      onclick: () => bewertenMelden(u.id, { sterne: wertung(u.id).sterne === n ? null : n }, status, () => malen(n)) }, n0 >= n ? '★' : '☆')));
+    if (fokus) reihe.children[fokus - 1].focus();
   };
-  const notiz = el('textarea', { id: 'kommentar', rows: 3, maxlength: 4000, onchange: () => speichern({ kommentar: notiz.value }) });
-  notiz.value = wertung(u.id).kommentar;
-  const oben = el('div');
-  function malen(fokus) {
-    const w = wertung(u.id);
-    const knopf = (name, an, text, tun, klasse) => el('button', { type: 'button', class: klasse, 'data-name': name, 'aria-pressed': String(an), onclick: tun }, text);
-    oben.replaceChildren(
-      el('div', { class: 'sternwahl', role: 'group', 'aria-label': 'Bewertung' }, ...[1, 2, 3, 4, 5].map(n => {
-        const k = knopf(`s${n}`, w.sterne === n, w.sterne >= n ? '★' : '☆', () => speichern({ sterne: w.sterne === n ? null : n }, `s${n}`), 'stern');
-        k.setAttribute('aria-label', `${n} ${n === 1 ? 'Stern' : 'Sterne'}`); return k;
-      })),
-      el('div', { class: 'paar' }, ...[['favorit_kinder', 'Favorit Kinder'], ['favorit_jugend', 'Favorit Jugend']].map(([s, t]) => knopf(s, w[s], t, () => speichern({ [s]: !w[s] }, s), 'wahl'))));
-    if (fokus) oben.querySelector(`[data-name="${fokus}"]`).focus();
-  }
-  malen();
-  feld.append(el('h2', {}, 'Meine Bewertung'), oben, el('label', { for: 'kommentar' }, 'Notiz, nur für dich'), notiz, status);
-  return feld;
+  malen(); return reihe;
+}
+function wertungsfeld(u) {
+  const status = el('p', { class: 'leise', role: 'status' });
+  const notiz = el('textarea', { id: 'kommentar', rows: 3, maxlength: 4000, onchange: () => bewertenMelden(u.id, { kommentar: notiz.value }, status) }); notiz.value = wertung(u.id).kommentar;
+  const lieb = [['favorit_kinder', 'Favorit Kinder'], ['favorit_jugend', 'Favorit Jugend']].map(([s, t]) => {
+    const malen = () => k.setAttribute('aria-pressed', String(!!wertung(u.id)[s]));
+    const k = el('button', { type: 'button', class: 'wahl', onclick: () => bewertenMelden(u.id, { [s]: !wertung(u.id)[s] }, status, malen) }, t); malen(); return k;
+  });
+  return el('section', { class: 'kasten' }, el('h2', {}, 'Meine Bewertung'), sternReihe(u, status), el('div', { class: 'paar' }, ...lieb), el('label', { for: 'kommentar' }, 'Notiz, nur für dich'), notiz, status);
 }
 
 function sperrfeld(u) {
