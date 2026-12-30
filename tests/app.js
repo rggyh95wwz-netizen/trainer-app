@@ -1,13 +1,14 @@
 // Prüft Anmeldung, Übungen, Trainings und den Betrieb ohne Netz im Browser gegen eine nachgestellte Datenbank: node tests/app.js
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const APP = path.join(__dirname, '..', 'app'), ID = '00000000-0000-0000-0000-0000000000aa';
-const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, aud: 'authenticated' })}.eA`;
 
 (async () => {
   const huelle = fs.readFileSync(path.join(APP, 'sw.js'), 'utf8');
   for (const m of fs.readFileSync(path.join(APP, 'index.html'), 'utf8').matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(huelle.includes(`'${m[1]}'`), `${m[1]} fehlt in sw.js`);
+  for (const m of fs.readFileSync(path.join(APP, 'app.css'), 'utf8').matchAll(/url\(([^)]+)\)/g)) assert.ok(huelle.includes(`'${m[1]}'`), `${m[1]} fehlt in sw.js`);
   const server = http.createServer((q, a) => {
     const f = path.join(APP, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
     if (!f.startsWith(APP) || !fs.existsSync(f)) return a.writeHead(404).end();
@@ -18,10 +19,11 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   const adresse = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
 
+  const bild = async (s, name, ganz = false) => { if (process.env.BILDER) { await s.waitForTimeout(300); await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: ganz }); } };
   /* NUR=Text führt nur passende Fälle aus. */
-  async function lauf(name, { person, codeFalsch = false, unbekannt = false, uebungen = [], quellen = [], bewertungen = [], trainings = [], training_teile = [], teams = [], schreibfehler = false, huelle = false, uhr }, pruefe) {
+  async function lauf(name, { person, codeFalsch = false, unbekannt = false, uebungen = [], quellen = [], bewertungen = [], trainings = [], training_teile = [], teams = [], schreibfehler = false, huelle = false, uhr, gross = false, dunkel = false }, pruefe) {
     if (process.env.NUR && !name.includes(process.env.NUR)) return;
-    const kontext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: huelle ? 'allow' : 'block' }), seite = await kontext.newPage(), fehler = [], anfragen = [], tabellen = { uebungen, quellen, bewertungen, trainings, training_teile, teams };
+    const kontext = await browser.newContext({ viewport: gross ? { width: 1280, height: 800 } : { width: 390, height: 844 }, colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: huelle ? 'allow' : 'block' }), seite = await kontext.newPage(), fehler = [], anfragen = [], tabellen = { uebungen, quellen, bewertungen, trainings, training_teile, teams };
     if (uhr) await seite.clock.install({ time: new Date(uhr) });
     seite.setDefaultTimeout(8000);
     seite.on('pageerror', e => fehler.push(e.message));
@@ -70,7 +72,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
 
   await lauf('Anmelden, neu laden und abmelden', { person: { name: '<b>Anna</b>', rolle: 'inhaber', aktiv: true } }, async (s, anfragen) => {
     await anmelden(s);
-    await s.getByText('Kein Training geplant').waitFor();
+    await s.getByRole('heading', { name: 'Kein Training geplant' }).waitFor();
     await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByText('Angemeldet als <b>Anna</b>, Inhaber').waitFor();
     const otp = anfragen.find(a => a[0].endsWith('/otp'))[1];
     assert.equal(otp.email, 'anna@test.ch'); assert.equal(otp.create_user, false, 'App darf keine neuen Logins anlegen');
@@ -98,14 +100,15 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   await lauf('Suchen, filtern, Übung ansehen und bewerten', { person: inhaber, uebungen: viele(), quellen: quellen(), bewertungen: [{ uebung_id: 'b', sterne: 3, favorit_kinder: false, favorit_jugend: true, kommentar: '' }] }, async (s, anfragen) => {
     await anmelden(s); await zuUebungen(s);
     const karten = s.locator('.karte');
-    await s.getByText('1103 Übungen', { exact: true }).waitFor(); assert.equal(await karten.count(), 30);
+    await s.getByText('1103 Übungen', { exact: true }).waitFor(); await s.getByRole('heading', { name: 'Favoriten Jugend' }).waitFor(); assert.ok(await karten.count() < 15, 'Wand zeigt nur eine Auswahl'); await bild(s, 'wand');
+    await s.getByRole('button', { name: 'Alle 1103 Übungen anzeigen' }).click(); assert.equal(await karten.count(), 30);
     await s.getByRole('button', { name: 'Mehr anzeigen' }).click(); assert.equal(await karten.count(), 60);
     await s.getByLabel('Suchen').fill('1v1'); await s.getByText('2 Übungen', { exact: true }).waitFor();
     assert.match(await karten.first().innerText(), /Rondo/, 'Titel zählt mehr als Text');
     await s.getByLabel('Suchen').fill('PASSE tiefe'); await s.getByText('1 Übung', { exact: true }).waitFor();
     await s.getByLabel('Suchen').fill('gibtesnicht'); await s.getByText('Nichts gefunden').waitFor();
     await s.getByRole('button', { name: 'leeren' }).click(); await s.getByText('1103 Übungen', { exact: true }).waitFor();
-    await s.getByLabel('Meine Auswahl').selectOption('jugend'); await s.getByText('1 Übung', { exact: true }).waitFor(); assert.match(await karten.innerText(), /11 gegen 11/);
+    await s.getByText('Filter', { exact: true }).click(); await s.getByLabel('Meine Auswahl').selectOption('jugend'); await s.getByText('1 Übung', { exact: true }).waitFor(); assert.match(await karten.innerText(), /11 gegen 11/);
     await s.getByLabel('Meine Auswahl').selectOption(''); await s.getByLabel('Teil').selectOption('sf'); await s.getByLabel('Quelle').selectOption('v'); await s.getByText('1 Übung', { exact: true }).waitFor();
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/liste.png` });
     await karten.click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1 <img src=x onerror=alert(1)>' }).waitFor();
@@ -119,7 +122,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByLabel('Für andere gesperrt').check(); await s.locator('.schalter').getByText('Gespeichert.').waitFor();
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/uebung.png`, fullPage: true });
     await s.goBack(); await s.getByText('1 Übung', { exact: true }).waitFor(); assert.match(await karten.innerText(), /Gesperrt/, 'Filter und Änderung bleiben');
-    await s.getByRole('button', { name: 'leeren' }).click(); await s.evaluate(() => scrollTo(0, 1500)); await s.waitForTimeout(100);
+    await s.getByRole('button', { name: 'leeren' }).click(); await s.getByRole('button', { name: 'Alle 1103 Übungen anzeigen' }).click(); await s.evaluate(() => scrollTo(0, 1500)); await s.waitForTimeout(100);
     await karten.nth(15).click(); await s.getByRole('heading', { name: 'Ablauf' }).or(s.getByRole('heading', { name: 'Meine Bewertung' })).first().waitFor();
     await s.goBack(); await karten.nth(15).waitFor(); assert.ok(Math.abs(await s.evaluate(() => scrollY) - 1500) < 250, 'Liste bleibt an derselben Stelle');
   });
@@ -141,65 +144,103 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     assert.equal(anfragen.find(a => a[0].endsWith('/uebungen') && a[2] === 'POST')[1][0].person, null);
     const teile = anfragen.filter(a => a[0].endsWith('/training_teile') && a[2] === 'POST'); assert.equal(teile.length, 1, 'Vorlage nicht doppelt füllen'); assert.equal(teile[0][1][0].training_id, 'v1');
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/mehr.png`, fullPage: true });
-    await s.getByRole('link', { name: 'Übungen' }).click(); await s.getByText('1 Übung', { exact: true }).waitFor();
+    await zuUebungen(s); await s.getByText('1 Übung', { exact: true }).waitFor();
   });
   /* Trainings. Die Uhr steht auf Dienstag, 5. Januar 2027, 18:10. */
-  const jetzt = '2027-01-05T18:10:00', bild = async (s, name) => { if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: true }); };
+  const jetzt = '2027-01-05T18:10:00';
   const training = (id, mehr) => ({ id, person: ID, team_id: null, vorlage: false, fuer_alle: false, code: null, titel: '', datum: '2027-01-05', beginn: '18:00:00', minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...mehr });
   const teil = (id, training_id, pos, block, minuten, mehr) => ({ id, training_id, pos, block, minuten, uebung_id: null, titel: '', organisation: null, beschreibung: null, coaching: null, variationen: null, material: '', notiz: '', ...mehr });
   const plan = () => ({ person: inhaber, uebungen: viele().slice(0, 3), quellen: quellen(), uhr: jetzt,
     trainings: [training('t1', { titel: 'Umschalten' }), training('alt', { datum: '2026-12-01' }), training('v1', { vorlage: true, fuer_alle: true, person: 'x', code: 'FCF-1', titel: 'Vorlage eins', datum: null, beginn: null })],
     training_teile: [teil('p1', 't1', 1, 'p1', 12, { titel: 'Fangen', material: 'Hütchen, Leibchen' }), teil('p2', 't1', 2, 'h1', 20, { uebung_id: 'a', notiz: 'Laut sein' }), teil('p3', 't1', 3, 'h1', 0, { uebung_id: 'c' }), teil('p4', 't1', 4, 'au', 5), teil('q1', 'v1', 1, 'h1', 30, { uebung_id: 'b', coaching: 'Eigener Text' })] });
 
+  await lauf('Start mit Woche', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('heading', { name: 'Januar' }).waitFor(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor(); await s.getByText('18:00 bis 18:37').waitFor();
+    assert.equal(await s.locator('.tag[aria-pressed=true]').getAttribute('aria-label'), 'Dienstag, 5. Januar, heute, 1 Training'); await s.getByText('1 Teil ist offen').waitFor(); await bild(s, 'start');
+    await s.getByRole('button', { name: 'Donnerstag, 7. Januar' }).click(); await s.getByRole('heading', { name: 'Kein Training geplant' }).waitFor(); await bild(s, 'start-frei');
+    await s.getByRole('button', { name: 'Woche zurück' }).click(); await s.getByRole('heading', { name: 'Dezember 2026' }).waitFor(); await s.getByRole('button', { name: 'Heute' }).click(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor();
+    await s.getByRole('button', { name: 'Donnerstag, 7. Januar' }).click(); await s.getByRole('button', { name: 'Training planen' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor(); assert.equal(db.trainings.at(-1).datum, '2027-01-07', 'neues Training am gewählten Tag');
+    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Donnerstag, 7. Januar, 1 Training' }).and(s.locator('[aria-pressed=true]')).waitFor(); await s.getByText('7 Teile sind offen').waitFor();
+    const thema = () => s.evaluate(() => document.documentElement.dataset.thema); assert.equal(await thema(), 'hell'); await s.getByRole('button', { name: 'Hell oder dunkel' }).click(); assert.equal(await thema(), 'dunkel'); await bild(s, 'start-dunkel');
+    await s.reload(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor(); assert.equal(await thema(), 'dunkel', 'Wahl bleibt');
+    await s.getByRole('link', { name: 'Alle Trainings' }).click(); await s.getByRole('heading', { name: 'Vergangen' }).waitFor();
+  });
   await lauf('Training planen', plan(), async (s, anfragen, db) => {
-    await anmelden(s); await s.getByRole('button', { name: 'Neues Training' }).click(); await s.getByRole('heading', { name: 'Training planen' }).waitFor();
+    await anmelden(s); await s.getByRole('button', { name: 'Weiteres Training' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor();
     await s.getByText('85 von 90 Minuten').waitFor();
-    const neu = db.trainings.at(-1); assert.equal(neu.datum, '2027-01-05'); assert.equal(neu.person, ID); assert.equal(db.training_teile.filter(x => x.training_id === neu.id).length, 7);
+    const neu = db.trainings.at(-1), z = n => s.locator('.zeitzeile').nth(n); assert.equal(neu.datum, '2027-01-05'); assert.equal(neu.person, ID); assert.equal(db.training_teile.filter(x => x.training_id === neu.id).length, 7);
     await s.getByLabel('Team', { exact: true }).selectOption('neu'); await s.getByLabel('Name des Teams').fill('FF-14'); await s.getByRole('button', { name: 'Team anlegen' }).click();
-    await s.getByLabel('Thema').fill('Passen'); await s.getByLabel('Beginn').fill('18:30'); await s.getByLabel('Beginn').blur(); await s.getByRole('button', { name: 'Technik' }).click();
-    await s.locator('.teil').nth(3).getByRole('button', { name: 'Übung wählen' }).click(); await s.getByRole('heading', { name: 'Übung wählen' }).waitFor();
+    await s.getByLabel('Thema').fill('Passen'); await s.getByLabel('Beginn').fill('18:30'); await s.getByLabel('Beginn').blur(); await s.getByRole('button', { name: 'Technik' }).click(); await s.getByRole('heading', { name: 'Passen' }).waitFor();
+    await z(3).getByRole('button', { name: 'Hauptteil 1' }).click(); await z(3).getByRole('button', { name: 'Übung wählen', exact: true }).last().click(); await s.getByRole('heading', { name: 'Übung wählen' }).waitFor();
     await s.getByText('1 Übung', { exact: true }).waitFor(); await bild(s, 'waehlen'); await s.locator('.karte').click(); await s.getByRole('button', { name: 'Diese Übung nehmen' }).click();
-    const vierter = s.locator('.teil').nth(3); await vierter.getByText('Rondo 1 gegen 1').waitFor();
-    await vierter.getByLabel('Minuten').fill('30'); await s.getByText('100 von 90 Minuten verplant, 10 zu viel').waitFor();
-    await vierter.getByText('Anpassen').click(); await vierter.getByLabel('Material').fill('4 Tore'); await vierter.getByLabel('Coaching').fill('Nur heute');
-    await vierter.getByRole('button', { name: 'Nach oben' }).click(); await s.locator('.teil').nth(2).getByText('Rondo').waitFor();
-    await s.getByLabel('Neuer Teil').selectOption('au'); await s.getByRole('button', { name: 'Hinzufügen' }).click(); await s.waitForFunction(() => document.querySelectorAll('.teil').length === 8);
-    const letzter = s.locator('.teil').nth(7); await letzter.getByText('Anpassen').click(); await letzter.getByRole('button', { name: 'Teil löschen' }).click(); await letzter.getByRole('button', { name: 'Wirklich löschen?' }).click(); await s.waitForFunction(() => document.querySelectorAll('.teil').length === 7);
-    await s.clock.runFor(2000); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); await bild(s, 'planen');
+    await z(3).getByText('Rondo 1 gegen 1').waitFor(); await z(3).getByRole('button', { name: 'Eine Minute mehr' }).click(); await s.getByText('86 von 90 Minuten').waitFor(); await bild(s, 'planen');
+    await z(3).getByText('Anpassen').click(); await z(3).getByLabel('Minuten').fill('30'); await s.getByText('100 von 90 Minuten, 10 zu viel').waitFor();
+    await z(3).getByLabel('Material').fill('4 Tore'); await z(3).getByLabel('Coaching').fill('Nur heute');
+    await z(3).getByRole('button', { name: 'Nach oben' }).click(); await z(2).getByText('Rondo').waitFor();
+    await s.getByRole('button', { name: 'Teil hinzufügen' }).click(); await s.getByRole('group', { name: 'Neuer Teil' }).getByRole('button', { name: 'Ausklang' }).click(); await s.waitForFunction(() => document.querySelectorAll('.zeitzeile').length === 8);
+    await z(7).getByText('Anpassen').click(); await z(7).getByRole('button', { name: 'Teil löschen' }).click(); await z(7).getByRole('button', { name: 'Wirklich löschen?' }).click(); await s.waitForFunction(() => document.querySelectorAll('.zeitzeile').length === 7);
+    await s.clock.runFor(2000); await s.locator('.speicher').getByText('Gespeichert.').waitFor();
     const teile = db.training_teile.filter(x => x.training_id === neu.id).sort((a, b) => a.pos - b.pos);
     assert.deepEqual(teile.map(x => x.pos), [1, 2, 3, 4, 5, 6, 7]); assert.deepEqual([teile[2].uebung_id, teile[2].minuten, teile[2].material, teile[2].coaching, teile[2].beschreibung], ['a', 30, '4 Tore', 'Nur heute', null]);
     assert.deepEqual([neu.titel, neu.beginn, neu.fokus, neu.team_id], ['Passen', '18:30', ['TE'], db.teams[0].id]);
-    await s.getByRole('link', { name: 'Fertig' }).click(); await s.getByText('18:30 bis 20:10').waitFor(); await s.getByText('Rondo 1 gegen 1').click(); await s.getByText('Nur heute').waitFor(); await bild(s, 'training');
+    await s.goto(`${adresse}#training/${neu.id}`); await s.getByText('18:30 bis 20:10').waitFor(); await s.getByText('Rondo 1 gegen 1').click(); await s.getByText('Nur heute').waitFor(); await bild(s, 'training', true);
     await s.getByRole('button', { name: 'Als Vorlage speichern' }).click(); await s.getByRole('heading', { name: 'Passen' }).waitFor(); assert.equal(db.trainings.at(-1).vorlage, true); assert.equal(db.trainings.at(-1).fuer_alle, false);
   });
-  await lauf('Aus Vorlage starten und löschen', plan(), async (s, anfragen, db) => {
-    await anmelden(s); await s.getByRole('link', { name: 'Aus Vorlage' }).click(); await s.getByText('Vorlage eins').click(); assert.equal(await s.getByRole('link', { name: 'Bearbeiten' }).count(), 0, 'fremde Vorlage nicht ändern');
-    await s.getByRole('button', { name: 'Training daraus machen' }).click(); await s.getByRole('heading', { name: 'Training planen' }).waitFor();
-    const neu = db.trainings.at(-1); assert.deepEqual([neu.vorlage, neu.fuer_alle, neu.person, neu.beginn, neu.code], [false, false, ID, '18:00:00', null]); assert.equal(db.training_teile.at(-1).coaching, 'Eigener Text'); assert.notEqual(db.training_teile.at(-1).id, 'q1');
-    await s.getByRole('link', { name: 'Fertig' }).click(); await s.getByRole('button', { name: 'Training löschen' }).click(); await s.getByRole('button', { name: 'Wirklich löschen?' }).click();
-    await s.getByRole('heading', { name: 'Trainings', exact: true }).waitFor(); assert.ok(!db.trainings.includes(neu));
+  await lauf('Vorschläge ändern das Training und lassen sich zurücknehmen', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('button', { name: 'Weiteres Training' }).click(); await s.getByText('85 von 90 Minuten').waitFor();
+    const id = db.trainings.at(-1).id, minuten = async () => { await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); return db.training_teile.filter(x => x.training_id === id).sort((a, b) => a.pos - b.pos).map(x => x.minuten); };
+    await s.getByRole('button', { name: 'Mehr Spiel' }).click(); assert.deepEqual(await minuten(), [12, 8, 10, 10, 10, 30, 5]); await s.getByText('Spiel: 30 statt 20').waitFor(); assert.equal(await s.locator('.teil.neu').count(), 3); await bild(s, 'vorschlag');
+    await s.getByRole('button', { name: 'Auf 90 Min. bringen' }).click(); assert.deepEqual(await minuten(), [12, 8, 10, 10, 10, 35, 5]); assert.equal(await s.getByRole('button', { name: 'Auf 90 Min. bringen' }).count(), 0);
+    await s.getByRole('button', { name: '15 Min. kürzer' }).click(); assert.equal((await minuten()).reduce((a, b) => a + b), 75); assert.equal(db.trainings.at(-1).minuten, 75); await s.getByText('75 von 75 Minuten').waitFor();
+    for (let i = 0; i < 3; i++) await s.getByRole('button', { name: 'Rückgängig' }).click();
+    assert.deepEqual(await minuten(), [12, 8, 10, 15, 15, 20, 5]); assert.equal(db.trainings.at(-1).minuten, 90); assert.equal(await s.getByRole('button', { name: 'Rückgängig' }).count(), 0);
   });
-  await lauf('Auf dem Platz mit Uhr', plan(), async s => {
-    await anmelden(s); await s.getByText('Umschalten').click(); await s.getByRole('link', { name: 'Auf dem Platz' }).click();
+  await lauf('Planen am Computer', { ...plan(), gross: true }, async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Ändern' }).click(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor();
+    await s.getByText('setzt sie bei Ausklang ein').waitFor(); const rechts = s.getByRole('region', { name: 'Training' }), links = s.getByRole('region', { name: 'Übungen' });
+    await links.getByLabel('Suchen').fill('Pässe'); await links.getByRole('button', { name: /Pässe in die Tiefe/ }).click(); await rechts.locator('.zeitzeile').nth(3).getByText('Pässe in die Tiefe').waitFor();
+    await rechts.locator('.teilkopf').nth(1).click(); await s.getByText('setzt sie bei Hauptteil 1 ein').waitFor(); await bild(s, 'computer');
+    await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.training_teile.find(x => x.id === 'p4').uebung_id, 'c'); await s.getByRole('button', { name: 'Rückgängig' }).click(); await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.training_teile.find(x => x.id === 'p4').uebung_id, null);
+  });
+  await lauf('Einpacken', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Einpacken' }).click(); await s.getByText('Noch 2 von 2').waitFor(); await s.getByRole('button', { name: 'Hütchen', exact: true }).click(); await s.getByText('Noch 1 von 2').waitFor();
+    await s.getByRole('button', { name: 'Pumpe' }).click(); await s.getByLabel('Dazu packen').fill('10 Bälle'); await s.getByRole('button', { name: 'Hinzufügen' }).click(); await s.getByText('Noch 3 von 4').waitFor(); await bild(s, 'einpacken');
+    await s.getByRole('button', { name: 'Leibchen entfernen' }).click(); await s.getByText('Noch 2 von 3').waitFor(); await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.training_teile[0].material, 'Hütchen\nPumpe\n10 Bälle');
+    await s.reload(); await s.getByText('Noch 2 von 3').waitFor(); assert.equal(await s.getByRole('button', { name: 'Hütchen', exact: true }).getAttribute('aria-pressed'), 'true', 'Haken bleibt');
+  });
+  await lauf('Aus Vorlage starten und löschen', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('button', { name: 'Freitag, 8. Januar' }).click(); await s.getByRole('link', { name: 'Aus Vorlage' }).click(); await s.getByText('Vorlage eins').click(); assert.equal(await s.getByRole('link', { name: 'Ändern' }).count(), 0, 'fremde Vorlage nicht ändern');
+    await s.getByRole('button', { name: /^Training für Fr.* daraus machen$/ }).click(); await s.getByRole('heading', { name: 'Vorlage eins' }).waitFor(); await s.getByText('30 von 90 Minuten').waitFor();
+    const neu = db.trainings.at(-1); assert.deepEqual([neu.vorlage, neu.fuer_alle, neu.person, neu.beginn, neu.code, neu.datum], [false, false, ID, '18:00:00', null, '2027-01-08']); assert.equal(db.training_teile.at(-1).coaching, 'Eigener Text'); assert.notEqual(db.training_teile.at(-1).id, 'q1');
+    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('link', { name: 'Ansehen' }).click(); await s.getByRole('button', { name: 'Training löschen' }).click(); await s.getByRole('button', { name: 'Wirklich löschen?' }).click();
+    await s.getByRole('heading', { name: 'Kein Training geplant' }).waitFor(); assert.ok(!db.trainings.includes(neu));
+  });
+  await lauf('Auf dem Platz mit Uhr, dann Rückblick', { ...plan(), dunkel: true }, async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Auf den Platz' }).click(); const knopf = n => s.getByRole('button', { name: n, exact: true });
     await s.getByRole('heading', { name: 'Fangen' }).waitFor(); await s.getByText('Teil 1 von 3').waitFor(); assert.match(await s.getByRole('timer').innerText(), /^0[12]:/);
     await s.clock.runFor(130000); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor(); await s.getByText('Dazu: Pässe in die Tiefe').waitFor(); await s.getByText('Laut sein').waitFor(); await bild(s, 'platz');
-    await s.getByRole('button', { name: 'Weiter', exact: true }).click(); await s.getByRole('heading', { name: 'Ausklang' }).waitFor(); assert.equal(await s.getByRole('timer').innerText(), '05:00');
-    await s.getByRole('button', { name: 'Zeit starten' }).click(); await s.clock.runFor(61000); assert.match(await s.getByRole('timer').innerText(), /^(04:00|03:5)/); await s.getByRole('button', { name: 'Pause' }).click();
-    await s.getByRole('button', { name: 'Der Uhrzeit folgen' }).click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor();
+    await s.setViewportSize({ width: 844, height: 390 }); await bild(s, 'platz-quer'); await s.setViewportSize({ width: 390, height: 844 });
+    await knopf('Pause').click(); await knopf('Weiterlaufen').waitFor(); const steht = await s.getByRole('timer').innerText(); await s.clock.runFor(5000); assert.equal(await s.getByRole('timer').innerText(), steht);
+    await knopf('Nächster Teil').click(); await s.getByRole('heading', { name: 'Ausklang' }).waitFor(); assert.equal(await s.getByRole('timer').innerText(), '05:00');
+    await knopf('Zeit starten').click(); await s.clock.runFor(61000); assert.match(await s.getByRole('timer').innerText(), /^(04:00|03:5)/); await knopf('Pause').click();
+    await knopf('Der Uhrzeit folgen').click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor();
+    await knopf('Nächster Teil').click(); await s.getByRole('link', { name: 'Zum Rückblick' }).click(); await s.getByRole('heading', { name: 'Wie war es?' }).waitFor();
+    await s.getByRole('group', { name: /Rondo/ }).getByRole('button', { name: '5 Sterne' }).click(); await s.getByText('Gespeichert.').waitFor(); assert.equal(anfragen.filter(a => a[0].endsWith('/bewertungen') && a[2] === 'POST').at(-1)[1].sterne, 5);
+    await s.getByLabel('Rückblick, nur für dich').fill('Mehr Bälle'); await s.clock.runFor(1500); await bild(s, 'rueckblick'); assert.equal(db.trainings[0].rueckblick, 'Mehr Bälle');
   });
   await lauf('Speichern ohne Verbindung holt nach', plan(), async (s, anfragen, db) => {
-    await anmelden(s); await s.getByText('Umschalten').click(); await s.getByRole('link', { name: 'Bearbeiten' }).click(); await s.getByRole('heading', { name: 'Training planen' }).waitFor();
+    await anmelden(s); await s.getByRole('link', { name: 'Ändern' }).click(); await s.getByText('Thema, Datum und Ziele').click();
     s.ohneNetz = true; await s.getByLabel('Thema').fill('Neu'); await s.clock.runFor(1000); await s.getByText('Keine Verbindung. Deine Änderungen').waitFor(); assert.equal(db.trainings[0].titel, 'Umschalten');
     s.ohneNetz = false; await s.clock.runFor(9000); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.trainings[0].titel, 'Neu');
   });
   const heute = plan(), d = new Date(); delete heute.uhr; heute.trainings[0].datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; heute.trainings[0].beginn = null;
   await lauf('Ohne Netz öffnen, beim Abmelden alles löschen', { ...heute, huelle: true }, async s => {
-    await anmelden(s); await s.getByText('Umschalten').waitFor();
+    await anmelden(s); await s.getByRole('heading', { name: 'Umschalten' }).waitFor();
     const abgelegt = () => s.evaluate(async () => { const c = await caches.open('trainer-test-daten'); return (await c.keys()).filter(r => r.url.includes('/skizze/')).length === 2 && !!(await navigator.serviceWorker.getRegistration())?.active; });
     for (let i = 0; !await abgelegt(); i++) { assert.ok(i < 60, 'Stand wird nicht abgelegt'); await s.waitForTimeout(100); }
     s.ohneNetz = true; await s.context().setOffline(true); await s.reload();
-    await s.getByText('Ohne Netz. Stand vom').waitFor(); assert.equal(await s.getByRole('button', { name: 'Neues Training' }).count(), 0);
-    await s.getByText('Umschalten').click(); await s.getByRole('link', { name: 'Auf dem Platz' }).click(); await s.getByRole('button', { name: 'Weiter', exact: true }).click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor();
+    await s.getByText('Ohne Netz. Stand vom').waitFor(); assert.equal(await s.getByRole('button', { name: 'Weiteres Training' }).count(), 0);
+    await s.getByRole('link', { name: 'Auf den Platz' }).click(); await s.getByRole('button', { name: 'Nächster Teil' }).click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor();
     await s.waitForFunction(() => [...document.querySelectorAll('.skizzen img')].filter(b => b.src.startsWith('blob:') && b.naturalWidth).length === 2);
     s.ohneNetz = false; await s.context().setOffline(false); await s.locator('#ohnenetz').waitFor({ state: 'hidden' });
     await s.evaluate(() => { location.hash = 'mehr'; }); await s.getByRole('button', { name: 'Abmelden' }).click(); await s.getByLabel('E-Mail-Adresse').waitFor();

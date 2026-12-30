@@ -11,6 +11,14 @@ function el(name, attribute = {}, ...kinder) {
   e.append(...kinder.filter(k => k != null));
   return e;
 }
+/* Zeichen aus einfachen Strichen. Gezeichnet, nicht als Text, damit sie überall gleich aussehen. */
+const ZEICHEN = { links: 'M15 5l-7 7 7 7', rechts: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18', hoch: 'M12 19V5M6 11l6-6 6 6', runter: 'M12 5v14M6 13l6 6 6-6', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', haken: 'M5 12l5 5 9-10',
+  kalender: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', feld: 'M3 5h18v14H3zM12 5v14M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', mehr: 'M5 7h14M5 12h14M5 17h14', sonne: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', zurueck: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2' };
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ZEICHEN[name]); s.append(p); return s;
+}
+const themaKnopf = () => el('button', { type: 'button', class: 'rund', 'aria-label': 'Hell oder dunkel', onclick: themaWechseln }, icon('sonne'));
 const zeige = (...teile) => $('#ansicht').replaceChildren(...teile.filter(t => t != null));
 const meldung = text => el('p', { class: 'meldung', role: 'alert' }, text);
 
@@ -76,7 +84,7 @@ async function start(sitzung) {
   const nr = ++lauf; sitzungJetzt = sitzung;
   if (!sitzung) {
     if (angemeldet() && await ausSpeicher()) return;   // nur keine Verbindung, nicht abgemeldet
-    bib = null; band(); platzEnde(); document.body.classList.remove('drin');
+    bib = null; band(); platzEnde(); document.body.className = ''; $('#leiste').hidden = true; tag = null;
     filter = { ...LEER }; links.clear(); plaetze.clear(); await vergessen(); return anmeldung();
   }
   if (bib && bib.ich.id !== sitzung.user.id) bib = null;
@@ -85,12 +93,12 @@ async function start(sitzung) {
     const { data: ich, error } = await db.from('personen').select('name, rolle, aktiv').eq('id', sitzung.user.id).maybeSingle();
     if (error) throw error;
     if (nr !== lauf) return;
-    if (!ich || !ich.aktiv) { bib = null; band(); await vergessen(); return zeige(el('h1', {}, 'Kein Zugang'), el('p', {}, 'Diese Adresse ist nicht eingeladen oder wurde gesperrt.'), el('button', { type: 'button', onclick: abmelden }, 'Abmelden')); }
+    if (!ich || !ich.aktiv) { bib = null; band(); $('#leiste').hidden = true; await vergessen(); return zeige(el('h1', {}, 'Kein Zugang'), el('p', {}, 'Diese Adresse ist nicht eingeladen oder wurde gesperrt.'), el('button', { type: 'button', onclick: abmelden }, 'Abmelden')); }
     const roh = await datenHolen({ ...ich, id: sitzung.user.id });
     if (nr !== lauf || offen.size || laeuft) return;
     const erst = !bib || bib.ohneNetz; geladen = Date.now();
     datenSetzen(roh); merken();
-    if (erst || !/^#(planen|mehr)/.test(location.hash)) seite();
+    if (erst || !/^#(planen|mehr|einpacken|rueckblick)/.test(location.hash)) seite();
   } catch (e) {
     if (nr !== lauf || await ausSpeicher()) return;
     zeige(el('h1', {}, 'Trainer-App'), meldung(fehlertext(e)), el('button', { type: 'button', onclick: () => start(sitzung) }, 'Nochmals versuchen'));
@@ -108,30 +116,29 @@ function band() {
   b.hidden = !s; if (s) b.textContent = `Ohne Netz. Stand vom ${new Date(s).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr.`;
 }
 
-/* Kopf jeder Seite: Zurück oder Navigation, dann der Titel. */
-const kopf = (titel, zurueck, wohin) => el('header', {},
-  zurueck ? el('a', { class: 'zurueck', href: zurueck }, `‹ ${wohin}`) : el('nav', { 'aria-label': 'Bereiche' },
-    ...[['#', 'Trainings'], ['#uebungen', 'Übungen'], ['#mehr', 'Mehr']].map(([h, t]) => el('a', { href: h, 'aria-current': t === titel ? 'page' : null }, t))),
-  el('h1', { tabindex: '-1' }, titel));
+/* Kopf jeder Seite: Zurück, Titel, Hell oder dunkel. */
+const kopf = (titel, zurueck, wohin) => el('header', { class: zurueck ? 'kopf unter' : 'kopf' },
+  zurueck ? el('a', { class: 'zurueck', href: zurueck }, icon('links'), wohin) : null, el('h1', { tabindex: '-1' }, titel), themaKnopf());
+/* Die drei Bereiche unten. Auf Unterseiten steht oben «Zurück», dort braucht es sie nicht. */
+function leiste(ort) {
+  const hier = { '': 'Trainings', alle: 'Trainings', uebungen: 'Übungen', mehr: 'Mehr' }[ort], n = $('#leiste');
+  n.hidden = !hier;
+  if (hier) n.replaceChildren(...[['#', 'Trainings', 'kalender'], ['#uebungen', 'Übungen', 'feld'], ['#mehr', 'Mehr', 'mehr']].map(([h, t, z]) => el('a', { href: h, 'aria-current': t === hier ? 'page' : null }, icon(z), t)));
+}
 
+const breit = matchMedia('(min-width: 64rem)');
+breit.addEventListener('change', () => { if (bib && /^#(planen|platz)/.test(location.hash)) seite(); });
+const SEITEN = { uebungen: () => listeZeigen(), uebung: a => uebungZeigen(a), mehr: () => mehrZeigen(), alle: () => trainingsListe(), vorlagen: () => vorlagenListe(), training: a => trainingZeigen(a),
+  platz: a => platz(a), einpacken: a => einpacken(a), rueckblick: a => rueckblick(a), planen: (a, b, c) => planenOderWaehlen(a, b, c) };
 const plaetze = new Map();   // Stelle, an der man in einer Liste war
 function seite() {
   if (!bib) return;
-  document.body.classList.add('drin'); band();
-  const [ort, a, b, c] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } });
+  const [ort, a, b, c] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } }), bekannt = Object.hasOwn(SEITEN, ort) ? ort : '';
+  document.body.className = `drin ort-${bekannt || 'start'}`; band(); leiste(bekannt);
   if (ort !== 'platz') platzEnde();
-  if (ort === 'uebungen') listeZeigen();
-  else if (ort === 'uebung') uebungZeigen(a);
-  else if (ort === 'mehr') mehrZeigen();
-  else if (ort === 'vorlagen') vorlagenListe();
-  else if (ort === 'training') trainingZeigen(a);
-  else if (ort === 'platz') platz(a);
-  else if (ort === 'planen' && b && bib.roh.teile.some(x => x.id === b && x.training_id === a)) {
-    const liste = `#planen/${a}/${b}`;
-    if (c) uebungZeigen(c, { zurueck: liste, nehmen: () => uebungNehmen(a, b, c) }); else listeZeigen({ zurueck: `#planen/${a}`, wohin: `${liste}/` });
-  } else if (ort === 'planen') planen(a);
-  else trainingsListe();
-  scrollTo(0, /^(uebungen|vorlagen|planen|)$/.test(ort) && !c ? plaetze.get(location.hash) || 0 : 0);
+  const t = a && trainingVon(a); if (t && !t.vorlage) zuTag(t.datum);   // zurück am Start steht dieser Tag
+  if (bekannt) SEITEN[bekannt](a, b, c); else startSeite();
+  scrollTo(0, /^(uebungen|vorlagen|alle|planen|)$/.test(bekannt) && !c ? plaetze.get(location.hash) || 0 : 0);
 }
 let ortJetzt = location.hash, neueVersion = false;
 addEventListener('scroll', () => { if (bib && ortJetzt === location.hash) plaetze.set(ortJetzt, scrollY); }, { passive: true });

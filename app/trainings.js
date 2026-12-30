@@ -8,6 +8,7 @@ const BLOECKE = {
 const zwei = n => String(n).padStart(2, '0');
 const tagText = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
 const datumLang = s => new Date(`${s}T12:00`).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: s.slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' });
+const datumKurz = s => new Date(`${s}T12:00`).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'long' });
 const uhr = m => `${zwei(Math.floor(m / 60) % 24)}:${zwei(m % 60)}`;
 
 const trainingVon = id => bib.roh.trainings.find(t => t.id === id);
@@ -37,12 +38,8 @@ function trainingsListe() {
   const heute = tagText(new Date()), alleT = bib.roh.trainings.filter(t => !t.vorlage && meins(t));
   const kommend = alleT.filter(t => t.datum >= heute).sort((a, b) => (a.datum + (a.beginn || '')).localeCompare(b.datum + (b.beginn || '')));
   const vorbei = alleT.filter(t => t.datum < heute).sort((a, b) => b.datum.localeCompare(a.datum));
-  const status = el('p', { role: 'status' });
   const alt = el('ul', { class: 'karten' }, ...vorbei.slice(0, 10).map(trainingKarte));
-  zeige(kopf('Trainings'),
-    darfAendern() ? el('div', { class: 'paar' },
-      el('button', { type: 'button', onclick: e => anlegen(e.target, status, () => leeresTraining()) }, 'Neues Training'),
-      el('a', { class: 'knopf', href: '#vorlagen' }, 'Aus Vorlage')) : null, status,
+  zeige(kopf('Alle Trainings', '#', 'Woche'),
     kommend.length ? el('ul', { class: 'karten' }, ...kommend.map(trainingKarte)) : el('p', { class: 'leise' }, 'Kein Training geplant.'),
     vorbei.length ? el('section', {}, el('h2', {}, 'Vergangen'), alt,
       vorbei.length > 10 ? el('button', { type: 'button', class: 'zweit', onclick: e => { alt.append(...vorbei.slice(10).map(trainingKarte)); e.target.remove(); } }, `Alle ${vorbei.length} anzeigen`) : null) : null);
@@ -57,13 +54,13 @@ function vorlagenListe() {
 const neueId = () => crypto.randomUUID();
 const TEILFELDER = ['pos', 'block', 'uebung_id', 'titel', 'minuten', 'organisation', 'beschreibung', 'coaching', 'variationen', 'material', 'notiz'];
 const leererTeil = (training_id, pos, block, mehr) => ({ id: neueId(), training_id, pos, block, uebung_id: null, titel: '', minuten: BLOECKE[block]?.minuten ?? 10, organisation: null, beschreibung: null, coaching: null, variationen: null, material: '', notiz: '', ...mehr });
-function leeresTraining() {
+function leeresTraining(datum) {
   const id = neueId(), letztes = bib.roh.trainings.filter(t => !t.vorlage && meins(t)).sort((a, b) => b.datum.localeCompare(a.datum))[0];
   /* Big 4: das nächste Set nach dem letzten Training. */
   const set = letztes && teileVon(letztes.id).map(x => x.uebung_id?.match(/^B4-SET-([A-D])$/)?.[1]).find(Boolean);
   const naechstes = `B4-SET-${set ? 'BCDA'['ABCD'.indexOf(set)] : 'A'}`;
   const teile = Object.keys(BLOECKE).flatMap(b => [leererTeil(id, 0, b), ...(b === 'p1' && bib.nachId.has(naechstes) ? [leererTeil(id, 0, 'p1', { uebung_id: naechstes, minuten: 0 })] : [])]);
-  return { training: { id, person: bib.ich.id, team_id: letztes?.team_id || null, vorlage: false, fuer_alle: false, code: null, titel: '', datum: tagText(new Date()), beginn: letztes?.beginn || null, minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '' }, teile };
+  return { training: { id, person: bib.ich.id, team_id: letztes?.team_id || null, vorlage: false, fuer_alle: false, code: null, titel: '', datum, beginn: letztes?.beginn || null, minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '' }, teile };
 }
 function kopie(t, aenderung) {
   const id = neueId(), letztes = bib.roh.trainings.filter(x => !x.vorlage && meins(x)).sort((a, b) => b.datum.localeCompare(a.datum))[0];
@@ -83,17 +80,17 @@ async function anlegen(knopf, status, bauen, ziel = 'planen') {
   location.hash = `${ziel}/${training.id}`;
 }
 
-/* Inhalt eines Teils, gleich in der Ansicht und auf dem Platz. */
-function teilInhalt(x) {
+/* Inhalt eines Teils, gleich in der Ansicht und auf dem Platz. Auf dem Platz zuerst nur das Wichtigste, der Rest zum Aufklappen. */
+function teilInhalt(x, kurz) {
   const u = uebungVon(x), titel = teilTitel(x);
   const bilder = (u?.skizzen || []).map((p, i) => skizze(p, `Skizze ${i + 1} zu ${titel}`));
-  const feld = el('div', {}, bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null,
-    x.notiz ? el('section', {}, el('h2', {}, 'Notiz'), el('p', { class: 'absatz' }, x.notiz)) : null,
-    absatz('Material', x.material), absatz('Coaching', teilText(x, 'coaching')),
-    teilText(x, 'beschreibung') ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, teilText(x, 'beschreibung'))) : null,
-    absatz('Organisation', teilText(x, 'organisation')), absatz('Variationen', teilText(x, 'variationen')),
+  const coaching = teilText(x, 'coaching').split('\n').filter(z => z.trim());
+  const vorne = [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, x.notiz ? el('section', {}, el('h2', {}, 'Notiz'), el('p', { class: 'absatz' }, x.notiz)) : null, kurz ? null : absatz('Material', x.material), absatz('Coaching', coaching.slice(0, kurz ? 3 : undefined).join('\n'))];
+  const rest = [kurz ? absatz('Mehr Coaching', coaching.slice(3).join('\n')) : null, teilText(x, 'beschreibung') ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, teilText(x, 'beschreibung'))) : null,
+    absatz('Organisation', teilText(x, 'organisation')), absatz('Variationen', teilText(x, 'variationen')), kurz ? absatz('Material', x.material) : null,
     u?.video ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null,
-    x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null);
+    x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null].filter(Boolean);
+  const feld = el('div', {}, ...vorne, ...(kurz && rest.length ? [el('details', { class: 'kasten', open: !x.notiz && !coaching.length }, el('summary', {}, 'Ablauf und mehr'), ...rest)] : rest));
   return { feld, bilder, leer: !feld.childElementCount };
 }
 const materialListe = teile => [...new Map(teile.flatMap(x => x.material.split(/[\n,;]/)).map(m => m.trim()).filter(Boolean).map(m => [m.toLowerCase(), m])).values()];
@@ -106,11 +103,11 @@ function trainingZeigen(id) {
   zeige(kopf(t.vorlage ? t.titel || 'Vorlage' : datumLang(t.datum), t.vorlage ? '#vorlagen' : '#', t.vorlage ? 'Vorlagen' : 'Trainings'),
     el('p', {}, [t.vorlage ? t.code : teamName(t), t.vorlage ? '' : t.titel, b === null ? '' : `${uhr(b)} bis ${uhr(b + m)}`, `${m} Min.`, t.anzahl ? `${t.anzahl} Personen` : '', t.fokus.map(f => FOKUS[f]).join(', ')].filter(Boolean).join(' · ')),
     el('div', { class: 'paar' },
-      t.vorlage ? aendern ? el('button', { type: 'button', onclick: e => anlegen(e.target, status, () => kopie(t)) }, 'Training daraus machen') : null
-        : el('a', { class: 'knopf voll', href: `#platz/${id}` }, 'Auf dem Platz'),
-      aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Bearbeiten') : null), status,
+      t.vorlage ? aendern ? el('button', { type: 'button', onclick: e => anlegen(e.target, status, () => kopie(t, { datum: tag || heuteTag() })) }, `Training für ${tag ? datumKurz(tag) : 'heute'} daraus machen`) : null
+        : el('a', { class: 'knopf voll', href: `#platz/${id}` }, 'Auf den Platz'),
+      aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Ändern') : null), status,
     absatz('Lernziele', t.ziele), material.length ? absatz('Material', material.join('\n')) : null,
-    el('div', { class: 'teile' }, ...teile.map((x, i) => {
+    ablaufBalken(id), el('div', { class: 'teile' }, ...teile.map((x, i) => {
       const { feld, bilder, leer } = teilInhalt(x);
       return el('details', { ontoggle: e => { if (e.target.open) skizzenZeigen(bilder.filter(k => !k.src)); } },
         el('summary', {}, el('span', {}, el('span', { class: 'leise' }, [blockName(x), zeitText(t, z[i])].filter(Boolean).join(' · ')), el('strong', {}, teilTitel(x) || 'Noch offen'))),
@@ -119,6 +116,7 @@ function trainingZeigen(id) {
     !t.vorlage && aendern && t.datum <= tagText(new Date()) ? rueckblickFeld(t) : null,
     aendern ? el('section', { class: 'kasten' }, el('h2', {}, 'Mehr'),
       t.vorlage ? null : el('button', { type: 'button', class: 'zweit', onclick: e => anlegen(e.target, status, () => kopie(t)) }, 'Kopie für heute anlegen'),
+      el('button', { type: 'button', class: 'zweit', onclick: e => drucken(e.target) }, 'Drucken'),
       t.vorlage ? null : el('button', { type: 'button', class: 'zweit', onclick: e => anlegen(e.target, status, () => kopie(t, { vorlage: true, datum: null, beginn: null, team_id: null, titel: t.titel || `Training vom ${datumLang(t.datum)}` }), 'training') }, 'Als Vorlage speichern'),
       meins(t) ? loeschKnopf(t.vorlage ? 'Vorlage löschen' : 'Training löschen', async () => {
         const { data, error } = await db.from('trainings').delete().eq('id', id).select('id');
@@ -132,6 +130,13 @@ function rueckblickFeld(t) {
   const feld = el('textarea', { id: 'rueckblick', rows: 4, maxlength: 8000, oninput: () => aendere('trainings', t, { rueckblick: feld.value }) });
   feld.value = t.rueckblick;
   return el('section', { class: 'kasten' }, el('label', { for: 'rueckblick' }, 'Rückblick, nur für dich'), feld, status);
+}
+/* Druckt den ganzen Ablauf: alle Teile offen, alle Skizzen geladen. */
+async function drucken(knopf) {
+  knopf.disabled = true; const zu = [...document.querySelectorAll('.teile details:not([open])')]; zu.forEach(d => { d.open = true; });
+  const bilder = [...document.querySelectorAll('.teile img')]; bilder.forEach(b => { b.loading = 'eager'; });
+  await skizzenZeigen(bilder.filter(b => !b.src)); await Promise.race([Promise.allSettled(bilder.map(b => b.decode())), new Promise(r => setTimeout(r, 8000))]);
+  knopf.disabled = false; print(); zu.forEach(d => { d.open = false; });
 }
 /* Löschen braucht zwei Klicks. */
 function loeschKnopf(text, tun) {
