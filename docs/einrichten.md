@@ -1,0 +1,38 @@
+# Einrichten (einmalig)
+
+Passwörter und geheime Schlüssel gehören nur in den Passwortmanager und in die Secrets bei GitHub, nie in den Chat oder in dieses Repo.
+
+## 1. Datenbank
+
+1. In Supabase im Projekt `trainer-app-test` oben auf **Connect** klicken und die Adresse **Session pooler** kopieren. Den Platzhalter für das Passwort durch das Datenbank-Passwort ersetzen.
+2. Auf GitHub im Repo `trainer-app`: **Settings, Secrets and variables, Actions, New repository secret**. Name `TEST_DB_URL`, Inhalt ist die Adresse.
+3. Das Gleiche mit dem Projekt `trainer-app`, Name `BETRIEB_DB_URL`.
+4. Unter **Actions, Datenbank aktualisieren, Run workflow** zuerst `test`, dann `betrieb` starten.
+
+## 2. Anmeldung, in beiden Projekten
+
+1. **Authentication, Sign In / Providers**: «Allow new users to sign up» ausschalten. E-Mail bleibt an.
+2. **Authentication, URL Configuration**: Adresse der App eintragen (Testprojekt: mit `/test/` am Schluss).
+3. **Authentication, Users, Add user**: dein eigenes Login mit deiner E-Mail anlegen.
+4. **SQL Editor**: `select intern.inhaber_setzen('deine@adresse', 'Vorname');` ausführen.
+
+## 3. E-Mail mit Code
+
+Ohne eigenen Versand schickt Supabase nur einen Link, nur an Mitglieder der Supabase-Organisation und nur wenige Mails pro Stunde. Der Link öffnet Safari, nicht die App auf dem Home-Bildschirm. Für den Code:
+
+1. **Authentication, Emails, SMTP Settings**: eigenes Mailkonto eintragen, bei Gmail mit einem App-Passwort.
+2. In den Vorlagen **Magic Link** und **Confirm signup** den Code `{{ .Token }}` einsetzen.
+
+## 4. App verbinden
+
+Adresse und öffentlichen Schlüssel (`sb_publishable_…`) beider Projekte in `app/konfig.js` eintragen, per Pull Request.
+
+## 5. Ins Internet stellen
+
+1. Repo öffentlich stellen: **Settings, General, Danger Zone, Change visibility**.
+2. **Settings, Pages, Source**: «GitHub Actions» wählen.
+3. **Settings, Branches**: Regel für `main` mit Pull Request und der Prüfung `pruefen` als Pflicht.
+
+## 6. Sicherung
+
+Steht im README von `trainer-app-daten`.

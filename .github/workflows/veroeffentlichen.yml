@@ -1,0 +1,29 @@
+# Stellt die App ins Internet: Testversion bei jeder Änderung auf main, Betrieb bei einer neuen Version (Tag v1.2.3).
+# Läuft erst, wenn das Repo öffentlich ist und unter Settings, Pages «GitHub Actions» gewählt wurde.
+name: Veröffentlichen
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: veroeffentlichen
+jobs:
+  veroeffentlichen:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0 }
+      - run: scripts/bauen.sh
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+      - id: seite
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,35 @@
+# Prüft jede Änderung: Zugriffsrechte der Datenbank, Anmeldung im Browser, keine Daten im Code. Rot heisst: nicht mergen.
+name: Prüfen
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Keine Daten im Code
+        run: scripts/daten_pruefen.sh
+      - name: Zugriffsrechte der Datenbank
+        run: scripts/datenbank_testen.sh
+        env: { ADMIN_URL: 'postgresql://postgres@localhost:5432/postgres' }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Anmeldung im Browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/app.js
+      - name: Bauen
+        run: scripts/bauen.sh
