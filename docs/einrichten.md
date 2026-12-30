@@ -32,7 +32,15 @@ Adresse und öffentlichen Schlüssel (`sb_publishable_…`) beider Projekte in `
 1. Repo öffentlich stellen: **Settings, General, Danger Zone, Change visibility**.
 2. **Settings, Pages, Source**: «GitHub Actions» wählen.
 3. **Settings, Branches**: Regel für `main` mit Pull Request und der Prüfung `pruefen` als Pflicht.
+4. **Eigene Adresse**: unter **Settings, Pages, Custom domain** eintragen. Danach beim Anbieter der Domain einen CNAME-Eintrag auf `<GitHub-Name>.github.io` setzen. Sobald das Zertifikat da ist, **Enforce HTTPS** einschalten. Die neue Adresse in beiden Projekten unter **URL Configuration** nachführen.
 
 ## 6. Sicherung
 
 Steht im README von `trainer-app-daten`.
+
+## 7. Übungen einlesen
+
+1. Im Repo `trainer-app-daten` mit `scripts/uebernahme.py` die Datei mit Übungen und Skizzen erstellen. Sie gehört nie in dieses Repo.
+2. In der App als Inhaber **Mehr, Übungen einlesen** wählen. Zuerst in der Testversion, dann im Betrieb.
+
+Vorhandene Übungen bleiben unverändert. Nach einem Abbruch dieselbe Datei nochmals einlesen.

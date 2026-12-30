@@ -7,7 +7,7 @@ Dieses Repo enthält nur den Code. Zugang zur App haben nur eingeladene Personen
 |---|---|
 | `app/` | Die App (HTML, CSS, JavaScript ohne Build) |
 | `supabase/migrations/` | Aufbau der Datenbank in nummerierten Schritten, mit allen Zugriffsregeln |
-| `tests/` | Prüfung der Zugriffsrechte und der Anmeldung, mit erfundenen Daten |
+| `tests/` | Prüfung der Zugriffsrechte, der Anmeldung und der Übungen, mit erfundenen Daten |
 | `scripts/` | Bauen, Datenbank aktualisieren, auf Daten im Code prüfen |
 | `docs/einrichten.md` | Einmalige Einrichtung, Schritt für Schritt |
 
