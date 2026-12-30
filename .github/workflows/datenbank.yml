@@ -1,0 +1,24 @@
+# Spielt neue Schritte aus supabase/migrations ein. Immer zuerst «test», dann «betrieb». Start von Hand unter Actions.
+name: Datenbank aktualisieren
+on:
+  workflow_dispatch:
+    inputs:
+      ziel:
+        description: Welche Datenbank?
+        type: choice
+        options: [test, betrieb]
+        default: test
+permissions:
+  contents: read
+concurrency:
+  group: datenbank
+jobs:
+  einspielen:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/migrieren.sh
+        env:
+          DB_URL: ${{ inputs.ziel == 'betrieb' && secrets.BETRIEB_DB_URL || secrets.TEST_DB_URL }}
