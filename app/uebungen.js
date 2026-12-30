@@ -4,8 +4,8 @@ const TEILE = { ein: 'Einleitung', p1: 'Aufwärmen', p2: 'Aktivierung', p3: 'Exp
 const FOKUS = { TE: 'Technik', TA: 'Taktik', PE: 'Persönlichkeit', AT: 'Athletik' };
 const SEITE = 30;
 const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '' };
-let bib;   // { ich, uebungen, quellen, wertung }
-let filter = { ...LEER }, gezeigt = SEITE, listenplatz = 0;
+let bib;   // siehe datenSetzen()
+let filter = { ...LEER }, gezeigt = SEITE;
 
 /* «1 gegen 1», «1:1», «1v1» und «1 vs. 1» finden dasselbe. Punkte, Striche und Akzente zählen nicht. */
 const einfach = t => (t || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -21,17 +21,25 @@ async function alle(tabelle, spalten, ordnung) {
   }
 }
 
-async function bibliothekLaden(ich) {
-  const [uebungen, quellen, wertung] = await Promise.all([
+async function datenHolen(ich) {
+  const [uebungen, quellen, wertung, trainings, teile, teams] = await Promise.all([
     alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, gesperrt', 'id'),
     alle('quellen', 'id, name, gesperrt', 'name'),
-    alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id')]);
-  bib = { ich, uebungen, quellen: new Map(quellen.map(q => [q.id, q])), wertung: new Map(wertung.map(w => [w.uebung_id, w])) };
-  for (const u of uebungen) {
-    u.suchTitel = ` ${einfach(u.titel)} `;
-    u.suchText = `${u.suchTitel}${einfach([u.gruppe, u.typ, u.spielphase, u.feld, TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.beschreibung, u.organisation, u.coaching, u.variationen].join(' '))} `;
+    alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id'),
+    alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick', 'id'),
+    alle('training_teile', 'id, training_id, pos, block, uebung_id, titel, minuten, organisation, beschreibung, coaching, variationen, material, notiz', 'id'),
+    alle('teams', 'id, person, name', 'name')]);
+  return { ich, uebungen, quellen, wertung, trainings, teile, teams };
+}
+/* roh ist der Stand, den offline.js auf dem Gerät ablegt. Der Rest sind Wege, schnell darin zu suchen. */
+function datenSetzen(roh, ohneNetz = null) {
+  bib = { roh, ich: roh.ich, uebungen: roh.uebungen, ohneNetz, nachId: new Map(roh.uebungen.map(u => [u.id, u])), quellen: new Map(roh.quellen.map(q => [q.id, q])), wertung: new Map(roh.wertung.map(w => [w.uebung_id, w])), such: new Map() };
+  for (const u of bib.uebungen) {
+    const titel = ` ${einfach(u.titel)} `;
+    bib.such.set(u.id, { titel, text: `${titel}${einfach([u.gruppe, u.typ, u.spielphase, u.feld, TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.beschreibung, u.organisation, u.coaching, u.variationen].join(' '))} ` });
   }
 }
+const wertungMerken = (id, w) => { bib.wertung.set(id, w); bib.roh.wertung = [...bib.wertung].map(([uebung_id, x]) => ({ ...x, uebung_id })); merken(); };
 const quellenname = u => bib.quellen.get(u.quelle)?.name || (u.person ? 'Eigene Übung' : '');
 const wertung = id => bib.wertung.get(id) || { sterne: null, favorit_kinder: false, favorit_jugend: false, kommentar: '' };
 
@@ -39,13 +47,13 @@ function treffer() {
   const satz = einfach(filter.q), woerter = satz.split(' ').filter(Boolean);
   /* Zahlen nur am Wortanfang suchen, sonst findet «1 gegen 1» auch «11 gegen 11». */
   const hat = (text, w) => text.includes(/^\d/.test(w) ? ` ${w}` : w);
-  const punkte = u => !satz ? 1 : hat(u.suchTitel, satz) ? 4 : woerter.every(w => hat(u.suchTitel, w)) ? 3 : hat(u.suchText, satz) ? 2 : woerter.every(w => hat(u.suchText, w)) ? 1 : 0;
+  const punkte = ({ titel, text }) => !satz ? 1 : hat(titel, satz) ? 4 : woerter.every(w => hat(titel, w)) ? 3 : hat(text, satz) ? 2 : woerter.every(w => hat(text, w)) ? 1 : 0;
   const liste = [];
   for (const u of bib.uebungen) {
     if (filter.teil && u.teil !== filter.teil || filter.fokus && u.fokus !== filter.fokus || filter.quelle && u.quelle !== filter.quelle) continue;
     const w = wertung(u.id);
     if (filter.nur === 'kinder' && !w.favorit_kinder || filter.nur === 'jugend' && !w.favorit_jugend || filter.nur === 'bewertet' && !w.sterne) continue;
-    const p = punkte(u);
+    const p = punkte(bib.such.get(u.id));
     if (p) liste.push({ u, p, s: filter.nur === 'bewertet' ? w.sterne : 0 });
   }
   return liste.sort((a, b) => b.s - a.s || b.p - a.p).map(x => x.u);
@@ -53,7 +61,10 @@ function treffer() {
 
 /* Skizzen liegen im privaten Speicher. Jeder Link gilt 12 Stunden und wird im Speicher der Seite gemerkt. */
 const links = new Map();
-async function skizzenZeigen(bilder) {
+async function skizzenZeigen(alleBilder) {
+  const bilder = [];
+  for (const b of alleBilder) { const lokal = await skizzeLokal(b.dataset.pfad); if (lokal) b.src = lokal; else bilder.push(b); }
+  if (!bilder.length) return;
   const fehlend = [...new Set(bilder.map(b => b.dataset.pfad).filter(p => !(links.get(p)?.bis > Date.now())))];
   if (fehlend.length) {
     const { data } = await db.storage.from('skizzen').createSignedUrls(fehlend, 43200);
@@ -64,10 +75,10 @@ async function skizzenZeigen(bilder) {
 const skizze = (pfad, alt) => el('img', { 'data-pfad': pfad, alt, loading: 'lazy', decoding: 'async',
   onerror: e => { links.delete(pfad); e.target.replaceWith(el('span', { class: 'leise' }, 'Skizze nicht geladen')); } });
 
-function karte(u) {
+function karte(u, wohin = `#uebung/`) {
   const w = wertung(u.id), bild = u.skizzen[0] ? skizze(u.skizzen[0], '') : null;
   const marken = [w.favorit_kinder ? 'Favorit Kinder' : null, w.favorit_jugend ? 'Favorit Jugend' : null, u.gesperrt ? 'Gesperrt' : null].filter(Boolean);
-  return el('li', {}, el('a', { class: 'karte', href: `#uebung/${encodeURIComponent(u.id)}` },
+  return el('li', {}, el('a', { class: 'karte', href: wohin + encodeURIComponent(u.id) },
     el('span', { class: 'bild' }, bild),
     el('span', { class: 'text' }, el('strong', {}, u.titel),
       el('span', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u)].filter(Boolean).join(' · ')),
@@ -75,13 +86,15 @@ function karte(u) {
       marken.length ? el('span', { class: 'marken' }, ...marken.map(m => el('span', {}, m))) : null)));
 }
 
-function listeZeigen() {
-  if (!bib.uebungen.length) return zeige(kopf('Übungen'), el('p', {}, 'Die Bibliothek ist noch leer.'),
+/* auswahl: { zurueck, wohin } beim Auswählen für ein Training, sonst leer. */
+function listeZeigen(auswahl) {
+  const oben = () => auswahl ? kopf('Übung wählen', auswahl.zurueck, 'Training') : kopf('Übungen');
+  if (!bib.uebungen.length) return zeige(oben(), el('p', {}, 'Die Bibliothek ist noch leer.'),
     bib.ich.rolle === 'inhaber' ? el('p', {}, 'Unter ', el('a', { href: '#mehr' }, 'Mehr'), ' kannst du deine Übungen einlesen.') : null);
   const anzahl = el('p', { class: 'leise', role: 'status' }), ul = el('ul', { class: 'karten' }), mehr = el('button', { type: 'button', class: 'zweit' }, 'Mehr anzeigen');
   let gefunden = [];
   const anhaengen = (von, bis) => {
-    const neu = gefunden.slice(von, bis).map(karte);
+    const neu = gefunden.slice(von, bis).map(u => karte(u, auswahl?.wohin));
     ul.append(...neu); mehr.hidden = gefunden.length <= bis;
     skizzenZeigen(neu.flatMap(k => [...k.querySelectorAll('img')]));
   };
@@ -99,9 +112,9 @@ function listeZeigen() {
       ...werte.map(([v, t]) => el('option', { value: v, selected: filter[name] === v }, t))));
   const gibt = spalte => new Set(bib.uebungen.map(u => u[spalte]));
   const [teile, foki, quellen] = [gibt('teil'), gibt('fokus'), gibt('quelle')];
-  const leeren = el('button', { type: 'button', class: 'text', onclick: () => { filter = { ...LEER }; gezeigt = SEITE; listeZeigen(); } }, 'Suche und Filter leeren');
+  const leeren = el('button', { type: 'button', class: 'text', onclick: () => { filter = { ...LEER }; gezeigt = SEITE; plaetze.delete(location.hash); listeZeigen(auswahl); } }, 'Suche und Filter leeren');
   mehr.onclick = () => { const von = gezeigt; gezeigt += SEITE; anhaengen(von, gezeigt); ul.children[von]?.querySelector('a').focus({ preventScroll: true }); };
-  zeige(kopf('Übungen'),
+  zeige(oben(),
     el('form', { class: 'suche', role: 'search', onsubmit: e => { e.preventDefault(); feld.blur(); } }, el('label', { for: 'suche' }, 'Suchen'), feld,
       el('div', { class: 'filter' },
         wahl('teil', 'Teil', Object.entries(TEILE).filter(([k]) => teile.has(k))),
@@ -109,7 +122,7 @@ function listeZeigen() {
         wahl('quelle', 'Quelle', [...bib.quellen.values()].filter(q => quellen.has(q.id)).map(q => [q.id, q.name])),
         wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst']]))),
     el('div', { class: 'zeile' }, anzahl, leeren), ul, mehr);
-  suchen(); scrollTo(0, listenplatz);
+  suchen();
 }
 
 const absatz = (titel, text) => {
@@ -117,28 +130,29 @@ const absatz = (titel, text) => {
   return zeilen.length ? el('section', {}, el('h2', {}, titel), zeilen.length === 1 ? el('p', {}, zeilen[0]) : el('ul', {}, ...zeilen.map(z => el('li', {}, z.replace(/^- /, ''))))) : null;
 };
 
-function uebungZeigen(id) {
-  const u = bib.uebungen.find(x => x.id === id);
-  if (!u) return zeige(kopf('Übung', '#'), el('p', {}, 'Diese Übung gibt es nicht oder sie ist gesperrt.'));
+function uebungZeigen(id, auswahl) {
+  const u = bib.nachId.get(id), zurueck = [auswahl?.zurueck || '#uebungen', 'Übungen'];
+  if (!u) return zeige(kopf('Übung', ...zurueck), el('p', {}, 'Diese Übung gibt es nicht oder sie ist gesperrt.'));
   const bilder = u.skizzen.map((p, i) => skizze(p, u.skizzen.length > 1 ? `Skizze ${i + 1} zu ${u.titel}` : `Skizze zu ${u.titel}`));
-  zeige(kopf(u.titel, '#'),
+  zeige(kopf(u.titel, ...zurueck),
+    auswahl ? el('button', { type: 'button', onclick: auswahl.nehmen }, 'Diese Übung nehmen') : null,
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')),
     bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null,
     u.video ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null,
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
     absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen),
-    wertungsfeld(u), sperrfeld(u));
-  scrollTo(0, 0); skizzenZeigen(bilder); $('#ansicht h1').focus({ preventScroll: true });
+    auswahl ? null : wertungsfeld(u), auswahl ? null : sperrfeld(u));
+  skizzenZeigen(bilder); $('#ansicht h1').focus({ preventScroll: true });
 }
 
 function wertungsfeld(u) {
   const status = el('p', { class: 'leise', role: 'status' }), feld = el('section', { class: 'kasten' });
   const speichern = async (aenderung, fertig) => {
     const alt = wertung(u.id), neu = { ...alt, ...aenderung };
-    bib.wertung.set(u.id, neu); if (!('kommentar' in aenderung)) malen(fertig);
+    wertungMerken(u.id, neu); if (!('kommentar' in aenderung)) malen(fertig);
     status.textContent = 'Wird gespeichert …';
     const { error } = await db.from('bewertungen').upsert({ person: bib.ich.id, uebung_id: u.id, sterne: neu.sterne, favorit_kinder: neu.favorit_kinder, favorit_jugend: neu.favorit_jugend, kommentar: neu.kommentar }, { onConflict: 'person,uebung_id' });
-    if (error && bib.wertung.get(u.id) === neu) { bib.wertung.set(u.id, alt); if (!('kommentar' in aenderung)) malen(fertig); }
+    if (error && bib.wertung.get(u.id) === neu) { wertungMerken(u.id, alt); if (!('kommentar' in aenderung)) malen(fertig); }
     status.textContent = error ? fehlertext(error) : 'Gespeichert.';
   };
   const notiz = el('textarea', { id: 'kommentar', rows: 3, maxlength: 4000, onchange: () => speichern({ kommentar: notiz.value }) });

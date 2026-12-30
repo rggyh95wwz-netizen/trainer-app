@@ -1,4 +1,4 @@
-// Prüft Anmeldung, Übungen und Einlesen im Browser gegen eine nachgestellte Datenbank: node tests/app.js
+// Prüft Anmeldung, Übungen, Trainings und den Betrieb ohne Netz im Browser gegen eine nachgestellte Datenbank: node tests/app.js
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const APP = path.join(__dirname, '..', 'app'), ID = '00000000-0000-0000-0000-0000000000aa';
 const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -6,6 +6,8 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, aud: 'authenticated' })}.eA`;
 
 (async () => {
+  const huelle = fs.readFileSync(path.join(APP, 'sw.js'), 'utf8');
+  for (const m of fs.readFileSync(path.join(APP, 'index.html'), 'utf8').matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(huelle.includes(`'${m[1]}'`), `${m[1]} fehlt in sw.js`);
   const server = http.createServer((q, a) => {
     const f = path.join(APP, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
     if (!f.startsWith(APP) || !fs.existsSync(f)) return a.writeHead(404).end();
@@ -16,12 +18,15 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   const adresse = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
 
-  async function lauf(name, { person, codeFalsch = false, unbekannt = false, uebungen = [], quellen = [], bewertungen = [], schreibfehler = false }, pruefe) {
-    const seite = await browser.newPage({ viewport: { width: 390, height: 844 } }), fehler = [], anfragen = [];
+  /* NUR=Text führt nur passende Fälle aus. */
+  async function lauf(name, { person, codeFalsch = false, unbekannt = false, uebungen = [], quellen = [], bewertungen = [], trainings = [], training_teile = [], teams = [], schreibfehler = false, huelle = false, uhr }, pruefe) {
+    if (process.env.NUR && !name.includes(process.env.NUR)) return;
+    const kontext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: huelle ? 'allow' : 'block' }), seite = await kontext.newPage(), fehler = [], anfragen = [], tabellen = { uebungen, quellen, bewertungen, trainings, training_teile, teams };
+    if (uhr) await seite.clock.install({ time: new Date(uhr) });
     seite.setDefaultTimeout(8000);
     seite.on('pageerror', e => fehler.push(e.message));
-    seite.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push(m.text()); });
-    await seite.route('https://probe.supabase.co/**', r => {
+    seite.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) fehler.push(m.text()); });
+    await kontext.route('https://probe.supabase.co/**', r => {
       const u = new URL(r.request().url()), kopf = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: kopf });
       let inhalt; try { inhalt = r.request().postDataJSON(); } catch { /* Datei */ }
@@ -31,13 +36,16 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
       if (u.pathname.endsWith('/verify')) return codeFalsch ? json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' })
         : json(200, { access_token: token, refresh_token: 'x', token_type: 'bearer', expires_in: 3600, user: { id: ID, aud: 'authenticated', email: 'anna@test.ch' } });
       if (u.pathname.endsWith('/personen')) return json(200, person ? [person] : []);
-      const tabelle = { uebungen, quellen, bewertungen }[u.pathname.split('/').pop()];
+      const tabelle = tabellen[u.pathname.split('/').pop()];
+      if (seite.ohneNetz) return r.abort();
       if (u.pathname.startsWith('/rest/') && tabelle) {
         const art = r.request().method(), daten = r.request().postDataJSON?.();
         if (art === 'GET') { const ab = +(u.searchParams.get('offset') || 0), teil = tabelle.slice(ab, ab + 1000); return json(200, teil, { 'content-range': `${ab}-${ab + teil.length - 1}/${tabelle.length}` }); }
         if (schreibfehler) return json(403, { code: '42501', message: 'permission denied' });
-        if (art === 'PATCH') { const z = tabelle.find(x => `eq.${x.id}` === u.searchParams.get('id')); Object.assign(z, daten); return json(200, [{ id: z.id }]); }
-        if (tabelle !== bewertungen) for (const z of daten) if (!tabelle.some(x => x.id === z.id)) tabelle.push(z);
+        const z = tabelle.find(x => `eq.${x.id}` === u.searchParams.get('id'));
+        if (art === 'PATCH') { Object.assign(z, daten); return json(200, [{ id: z.id }]); }
+        if (art === 'DELETE') { tabelle.splice(tabelle.indexOf(z), 1); if (tabelle === trainings) tabellen.training_teile = tabellen.training_teile.filter(x => x.training_id !== z.id); return json(200, [{ id: z.id }]); }
+        if (tabelle !== bewertungen) for (const n of [daten].flat()) if (!tabelle.some(x => x.id === n.id)) tabelle.push(n);
         return json(201, []);
       }
       if (u.pathname.endsWith('/object/list/skizzen')) return json(200, server.skizzen.map(name => ({ name: name.split('/')[1], id: name })));
@@ -47,12 +55,13 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
       return json(204, {});
     });
     await seite.goto(adresse);
-    await pruefe(seite, anfragen);
+    await pruefe(seite, anfragen, tabellen);
     assert.deepStrictEqual(fehler, [], name);
     assert.doesNotMatch(await seite.locator('body').innerText(), /\b(null|undefined|NaN)\b/, name);
     assert.ok(await seite.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: Seite scrollt seitlich`);
-    await seite.close(); console.log('ok', name);
+    await kontext.close(); console.log('ok', name);
   }
+  const zuUebungen = s => s.getByRole('link', { name: 'Übungen', exact: true }).click();
   const anmelden = async s => {
     await s.getByLabel('E-Mail-Adresse').fill(' Anna@Test.ch ');
     await s.getByRole('button', { name: 'Code anfordern' }).click();
@@ -61,7 +70,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
 
   await lauf('Anmelden, neu laden und abmelden', { person: { name: '<b>Anna</b>', rolle: 'inhaber', aktiv: true } }, async (s, anfragen) => {
     await anmelden(s);
-    await s.getByText('Die Bibliothek ist noch leer').waitFor();
+    await s.getByText('Kein Training geplant').waitFor();
     await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByText('Angemeldet als <b>Anna</b>, Inhaber').waitFor();
     const otp = anfragen.find(a => a[0].endsWith('/otp'))[1];
     assert.equal(otp.email, 'anna@test.ch'); assert.equal(otp.create_user, false, 'App darf keine neuen Logins anlegen');
@@ -87,8 +96,8 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   server.skizzen = [];
 
   await lauf('Suchen, filtern, Übung ansehen und bewerten', { person: inhaber, uebungen: viele(), quellen: quellen(), bewertungen: [{ uebung_id: 'b', sterne: 3, favorit_kinder: false, favorit_jugend: true, kommentar: '' }] }, async (s, anfragen) => {
-    await anmelden(s);
-    const status = s.getByRole('status'), karten = s.locator('.karte');
+    await anmelden(s); await zuUebungen(s);
+    const karten = s.locator('.karte');
     await s.getByText('1103 Übungen', { exact: true }).waitFor(); assert.equal(await karten.count(), 30);
     await s.getByRole('button', { name: 'Mehr anzeigen' }).click(); assert.equal(await karten.count(), 60);
     await s.getByLabel('Suchen').fill('1v1'); await s.getByText('2 Übungen', { exact: true }).waitFor();
@@ -115,23 +124,86 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.goBack(); await karten.nth(15).waitFor(); assert.ok(Math.abs(await s.evaluate(() => scrollY) - 1500) < 250, 'Liste bleibt an derselben Stelle');
   });
   await lauf('Trainer kann nicht sperren, Fehler beim Speichern wird gezeigt', { person: { ...inhaber, rolle: 'trainer' }, uebungen: viele().slice(0, 3), quellen: quellen(), schreibfehler: true }, async s => {
-    await anmelden(s); await s.locator('.karte').first().click(); await s.getByRole('button', { name: '4 Sterne' }).click(); await s.getByText('Das hat nicht geklappt').waitFor();
+    await anmelden(s); await zuUebungen(s); await s.locator('.karte').first().click(); await s.getByRole('button', { name: '4 Sterne' }).click(); await s.getByText('Das hat nicht geklappt').waitFor();
     assert.equal(await s.getByRole('button', { name: '4 Sterne' }).getAttribute('aria-pressed'), 'false');
     assert.equal(await s.getByText('Für andere gesperrt').count(), 0);
     await s.getByRole('link', { name: 'Übungen' }).click(); await s.getByRole('link', { name: 'Mehr' }).click(); await s.getByRole('heading', { name: 'Konto' }).waitFor(); assert.equal(await s.getByText('einlesen').count(), 0);
   });
   await lauf('Übungen einlesen', { person: inhaber }, async (s, anfragen) => {
-    await anmelden(s); await s.getByText('noch leer').waitFor(); await s.getByRole('link', { name: 'Mehr' }).first().click();
+    await anmelden(s); await zuUebungen(s); await s.getByText('noch leer').waitFor(); await s.getByRole('link', { name: 'Mehr' }).first().click();
     const lies = async o => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
     await lies('kein json'); await s.getByText('Diese Datei passt nicht.').waitFor();
-    const paket = { format: 'trainer-app-uebungen-1', quellen: [{ id: 'v', name: 'Verband', fremd: true }], uebungen: [{ id: 'x1', quelle: 'v', titel: 'Neu', teil: 'ue', fokus: 'TE', skizzen: ['bibliothek/1.svg'] }], skizzen: {} };
+    const paket = { format: 'trainer-app-uebungen-1', quellen: [{ id: 'v', name: 'Verband', fremd: true }], uebungen: [{ id: 'x1', quelle: 'v', titel: 'Neu', teil: 'ue', fokus: 'TE', skizzen: ['bibliothek/1.svg'] }], vorlagen: [{ id: 'v1', code: 'T-1', titel: 'Start', minuten: 60, fokus: ['TE'], teile: [{ id: 'vt1', block: 'h1', uebung_id: 'x1', minuten: 60 }] }], skizzen: {} };
     await lies(paket); await s.getByText('In der Datei fehlen Skizzen.').waitFor();
     paket.skizzen['bibliothek/1.svg'] = 'data:image/svg+xml;base64,PHN2Zy8+';
-    await lies(paket); await s.getByText('Fertig. 1 neu, insgesamt 1.').waitFor(); assert.deepEqual(server.skizzen, ['bibliothek/1.svg']);
+    await lies(paket); await s.getByText('Fertig. 1 neu, insgesamt 1. Vorlagen: 1.').waitFor(); assert.deepEqual(server.skizzen, ['bibliothek/1.svg']);
     await lies(paket); await s.getByText('Fertig. 0 neu').waitFor(); assert.equal(server.skizzen.length, 1, 'Skizze nicht doppelt laden');
     assert.equal(anfragen.find(a => a[0].endsWith('/uebungen') && a[2] === 'POST')[1][0].person, null);
+    const teile = anfragen.filter(a => a[0].endsWith('/training_teile') && a[2] === 'POST'); assert.equal(teile.length, 1, 'Vorlage nicht doppelt füllen'); assert.equal(teile[0][1][0].training_id, 'v1');
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/mehr.png`, fullPage: true });
     await s.getByRole('link', { name: 'Übungen' }).click(); await s.getByText('1 Übung', { exact: true }).waitFor();
+  });
+  /* Trainings. Die Uhr steht auf Dienstag, 5. Januar 2027, 18:10. */
+  const jetzt = '2027-01-05T18:10:00', bild = async (s, name) => { if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: true }); };
+  const training = (id, mehr) => ({ id, person: ID, team_id: null, vorlage: false, fuer_alle: false, code: null, titel: '', datum: '2027-01-05', beginn: '18:00:00', minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...mehr });
+  const teil = (id, training_id, pos, block, minuten, mehr) => ({ id, training_id, pos, block, minuten, uebung_id: null, titel: '', organisation: null, beschreibung: null, coaching: null, variationen: null, material: '', notiz: '', ...mehr });
+  const plan = () => ({ person: inhaber, uebungen: viele().slice(0, 3), quellen: quellen(), uhr: jetzt,
+    trainings: [training('t1', { titel: 'Umschalten' }), training('alt', { datum: '2026-12-01' }), training('v1', { vorlage: true, fuer_alle: true, person: 'x', code: 'FCF-1', titel: 'Vorlage eins', datum: null, beginn: null })],
+    training_teile: [teil('p1', 't1', 1, 'p1', 12, { titel: 'Fangen', material: 'Hütchen, Leibchen' }), teil('p2', 't1', 2, 'h1', 20, { uebung_id: 'a', notiz: 'Laut sein' }), teil('p3', 't1', 3, 'h1', 0, { uebung_id: 'c' }), teil('p4', 't1', 4, 'au', 5), teil('q1', 'v1', 1, 'h1', 30, { uebung_id: 'b', coaching: 'Eigener Text' })] });
+
+  await lauf('Training planen', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('button', { name: 'Neues Training' }).click(); await s.getByRole('heading', { name: 'Training planen' }).waitFor();
+    await s.getByText('85 von 90 Minuten').waitFor();
+    const neu = db.trainings.at(-1); assert.equal(neu.datum, '2027-01-05'); assert.equal(neu.person, ID); assert.equal(db.training_teile.filter(x => x.training_id === neu.id).length, 7);
+    await s.getByLabel('Team', { exact: true }).selectOption('neu'); await s.getByLabel('Name des Teams').fill('FF-14'); await s.getByRole('button', { name: 'Team anlegen' }).click();
+    await s.getByLabel('Thema').fill('Passen'); await s.getByLabel('Beginn').fill('18:30'); await s.getByLabel('Beginn').blur(); await s.getByRole('button', { name: 'Technik' }).click();
+    await s.locator('.teil').nth(3).getByRole('button', { name: 'Übung wählen' }).click(); await s.getByRole('heading', { name: 'Übung wählen' }).waitFor();
+    await s.getByText('1 Übung', { exact: true }).waitFor(); await bild(s, 'waehlen'); await s.locator('.karte').click(); await s.getByRole('button', { name: 'Diese Übung nehmen' }).click();
+    const vierter = s.locator('.teil').nth(3); await vierter.getByText('Rondo 1 gegen 1').waitFor();
+    await vierter.getByLabel('Minuten').fill('30'); await s.getByText('100 von 90 Minuten verplant, 10 zu viel').waitFor();
+    await vierter.getByText('Anpassen').click(); await vierter.getByLabel('Material').fill('4 Tore'); await vierter.getByLabel('Coaching').fill('Nur heute');
+    await vierter.getByRole('button', { name: 'Nach oben' }).click(); await s.locator('.teil').nth(2).getByText('Rondo').waitFor();
+    await s.getByLabel('Neuer Teil').selectOption('au'); await s.getByRole('button', { name: 'Hinzufügen' }).click(); await s.waitForFunction(() => document.querySelectorAll('.teil').length === 8);
+    const letzter = s.locator('.teil').nth(7); await letzter.getByText('Anpassen').click(); await letzter.getByRole('button', { name: 'Teil löschen' }).click(); await letzter.getByRole('button', { name: 'Wirklich löschen?' }).click(); await s.waitForFunction(() => document.querySelectorAll('.teil').length === 7);
+    await s.clock.runFor(2000); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); await bild(s, 'planen');
+    const teile = db.training_teile.filter(x => x.training_id === neu.id).sort((a, b) => a.pos - b.pos);
+    assert.deepEqual(teile.map(x => x.pos), [1, 2, 3, 4, 5, 6, 7]); assert.deepEqual([teile[2].uebung_id, teile[2].minuten, teile[2].material, teile[2].coaching, teile[2].beschreibung], ['a', 30, '4 Tore', 'Nur heute', null]);
+    assert.deepEqual([neu.titel, neu.beginn, neu.fokus, neu.team_id], ['Passen', '18:30', ['TE'], db.teams[0].id]);
+    await s.getByRole('link', { name: 'Fertig' }).click(); await s.getByText('18:30 bis 20:10').waitFor(); await s.getByText('Rondo 1 gegen 1').click(); await s.getByText('Nur heute').waitFor(); await bild(s, 'training');
+    await s.getByRole('button', { name: 'Als Vorlage speichern' }).click(); await s.getByRole('heading', { name: 'Passen' }).waitFor(); assert.equal(db.trainings.at(-1).vorlage, true); assert.equal(db.trainings.at(-1).fuer_alle, false);
+  });
+  await lauf('Aus Vorlage starten und löschen', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Aus Vorlage' }).click(); await s.getByText('Vorlage eins').click(); assert.equal(await s.getByRole('link', { name: 'Bearbeiten' }).count(), 0, 'fremde Vorlage nicht ändern');
+    await s.getByRole('button', { name: 'Training daraus machen' }).click(); await s.getByRole('heading', { name: 'Training planen' }).waitFor();
+    const neu = db.trainings.at(-1); assert.deepEqual([neu.vorlage, neu.fuer_alle, neu.person, neu.beginn, neu.code], [false, false, ID, '18:00:00', null]); assert.equal(db.training_teile.at(-1).coaching, 'Eigener Text'); assert.notEqual(db.training_teile.at(-1).id, 'q1');
+    await s.getByRole('link', { name: 'Fertig' }).click(); await s.getByRole('button', { name: 'Training löschen' }).click(); await s.getByRole('button', { name: 'Wirklich löschen?' }).click();
+    await s.getByRole('heading', { name: 'Trainings', exact: true }).waitFor(); assert.ok(!db.trainings.includes(neu));
+  });
+  await lauf('Auf dem Platz mit Uhr', plan(), async s => {
+    await anmelden(s); await s.getByText('Umschalten').click(); await s.getByRole('link', { name: 'Auf dem Platz' }).click();
+    await s.getByRole('heading', { name: 'Fangen' }).waitFor(); await s.getByText('Teil 1 von 3').waitFor(); assert.match(await s.getByRole('timer').innerText(), /^0[12]:/);
+    await s.clock.runFor(130000); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor(); await s.getByText('Dazu: Pässe in die Tiefe').waitFor(); await s.getByText('Laut sein').waitFor(); await bild(s, 'platz');
+    await s.getByRole('button', { name: 'Weiter', exact: true }).click(); await s.getByRole('heading', { name: 'Ausklang' }).waitFor(); assert.equal(await s.getByRole('timer').innerText(), '05:00');
+    await s.getByRole('button', { name: 'Zeit starten' }).click(); await s.clock.runFor(61000); assert.match(await s.getByRole('timer').innerText(), /^(04:00|03:5)/); await s.getByRole('button', { name: 'Pause' }).click();
+    await s.getByRole('button', { name: 'Der Uhrzeit folgen' }).click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor();
+  });
+  await lauf('Speichern ohne Verbindung holt nach', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByText('Umschalten').click(); await s.getByRole('link', { name: 'Bearbeiten' }).click(); await s.getByRole('heading', { name: 'Training planen' }).waitFor();
+    s.ohneNetz = true; await s.getByLabel('Thema').fill('Neu'); await s.clock.runFor(1000); await s.getByText('Keine Verbindung. Deine Änderungen').waitFor(); assert.equal(db.trainings[0].titel, 'Umschalten');
+    s.ohneNetz = false; await s.clock.runFor(9000); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.trainings[0].titel, 'Neu');
+  });
+  const heute = plan(), d = new Date(); delete heute.uhr; heute.trainings[0].datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; heute.trainings[0].beginn = null;
+  await lauf('Ohne Netz öffnen, beim Abmelden alles löschen', { ...heute, huelle: true }, async s => {
+    await anmelden(s); await s.getByText('Umschalten').waitFor();
+    const abgelegt = () => s.evaluate(async () => { const c = await caches.open('trainer-test-daten'); return (await c.keys()).filter(r => r.url.includes('/skizze/')).length === 2 && !!(await navigator.serviceWorker.getRegistration())?.active; });
+    for (let i = 0; !await abgelegt(); i++) { assert.ok(i < 60, 'Stand wird nicht abgelegt'); await s.waitForTimeout(100); }
+    s.ohneNetz = true; await s.context().setOffline(true); await s.reload();
+    await s.getByText('Ohne Netz. Stand vom').waitFor(); assert.equal(await s.getByRole('button', { name: 'Neues Training' }).count(), 0);
+    await s.getByText('Umschalten').click(); await s.getByRole('link', { name: 'Auf dem Platz' }).click(); await s.getByRole('button', { name: 'Weiter', exact: true }).click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor();
+    await s.waitForFunction(() => [...document.querySelectorAll('.skizzen img')].filter(b => b.src.startsWith('blob:') && b.naturalWidth).length === 2);
+    s.ohneNetz = false; await s.context().setOffline(false); await s.locator('#ohnenetz').waitFor({ state: 'hidden' });
+    await s.evaluate(() => { location.hash = 'mehr'; }); await s.getByRole('button', { name: 'Abmelden' }).click(); await s.getByLabel('E-Mail-Adresse').waitFor();
+    assert.deepEqual(await s.evaluate(async () => (await caches.keys()).filter(k => k.includes('daten'))), []);
   });
   server.leer = true;
   await lauf('Ohne Verbindung zur Datenbank', {}, async s => { await s.getByText('noch nicht mit der Datenbank verbunden').waitFor(); });

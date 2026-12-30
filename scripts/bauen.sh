@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 rm -rf dist; mkdir -p dist/test
 setzen() {   # Ordner, Umgebung, Version
   sed -i -e "s/^window.UMGEBUNG = .*/window.UMGEBUNG = '$2';/" -e "s/^window.VERSION = .*/window.VERSION = '$3';/" "$1/konfig.js"
+  [ ! -f "$1/sw.js" ] || { sed -i "s/^const VERSION = .*/const VERSION = '$3';/" "$1/sw.js"; grep -q "^const VERSION = '$3';" "$1/sw.js"; }
   grep -q "^window.UMGEBUNG = '$2';" "$1/konfig.js" && grep -q "^window.VERSION = '$3';" "$1/konfig.js"
 }
 cp -r app/. dist/test/

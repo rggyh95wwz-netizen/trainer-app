@@ -14,7 +14,7 @@ button.text { background: none; color: inherit; text-decoration: underline; }
 .leise, footer { color: var(--leise); font-size: .9rem; }
 .meldung { color: var(--rot); font-weight: 600; }
 footer { text-align: center; padding: 16px; }
-#testband { margin: 0 -16px; padding: 6px 16px; background: #fde68a; color: #422006; text-align: center; font-size: .9rem; font-weight: 600; }
+#testband, #ohnenetz { margin: 0 -16px; padding: 6px 16px; background: #fde68a; color: #422006; text-align: center; font-size: .9rem; font-weight: 600; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--gruen); outline-offset: 2px; }
 h1:focus { outline: none; }
@@ -57,3 +57,30 @@ section p { margin: 0 0 8px; }
 .schalter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 48px; }
 .schalter input { width: 24px; min-height: 24px; height: 24px; accent-color: var(--gruen); }
 @media (min-width: 40rem) { .filter { grid-template-columns: repeat(4, 1fr); } }
+#ohnenetz { background: var(--flaeche); color: inherit; }
+.karte.einfach { grid-template-columns: 1fr; padding: 12px 14px; }
+.knopf { justify-content: center; text-align: center; }
+.paar .knopf { margin-top: 8px; }
+.knopf.voll { background: var(--gruen); color: var(--auf-gruen); border-color: transparent; }
+.teile { display: grid; gap: 10px; margin: 14px 0; }
+details { border: 1px solid var(--linie); border-radius: 12px; padding: 0 14px; }
+summary { min-height: 48px; padding: 12px 0; cursor: pointer; font-weight: 600; }
+summary > span { display: inline-grid; vertical-align: middle; max-width: calc(100% - 1.6rem); font-weight: 400; }
+.teil { margin: 0; }
+.teil details { border: 0; padding: 0; }
+.teil details > div { margin-bottom: 10px; }
+.pfeile { display: flex; gap: 6px; }
+.pfeile button { width: 48px; margin: 0; }
+.minuten { display: grid; grid-template-columns: 1fr 7rem; gap: 8px; align-items: end; }
+.felder { display: grid; gap: 12px; }
+.viere { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+.beschriftung { font-weight: 600; }
+.speicher { margin: 0; min-height: 1.5em; }
+.speicher.meldung { position: sticky; top: 0; background: Canvas; z-index: 1; }
+.total { font-weight: 600; }
+.rot { color: var(--rot); }
+.uhr { font-size: clamp(4rem, 22vw, 7rem); font-weight: 700; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }
+.uhr ~ p[role=status] { text-align: center; min-height: 1.5em; margin: 0; }
+.dazu { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--linie); }
+input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; }
+.skizzen { margin-top: 14px; }

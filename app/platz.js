@@ -1,0 +1,67 @@
+'use strict';
+/* Auf dem Platz: ein Block nach dem anderen, mit Uhr. Läuft das Training gerade, folgt die Anzeige der Uhrzeit. */
+let live = null;   // { id, i, folgen, rest, ende, uhr, ton, gemeldet, sperre }
+const minSek = s => `${zwei(Math.floor(s / 60))}:${zwei(Math.floor(s % 60))}`;
+const schritte = id => { const g = []; for (const x of teileVon(id)) if (x.minuten || !g.length) g.push([x]); else g.at(-1).push(x); return g; };
+const dauer = g => g.reduce((s, x) => s + x.minuten, 0) * 60;
+
+/* Wo steht das Training nach Uhrzeit? null = heute nicht oder ohne Beginn. */
+function nachUhr(t, g) {
+  if (t.datum !== tagText(new Date()) || beginnMinuten(t) === null) return null;
+  const jetzt = new Date(); let s = jetzt.getHours() * 3600 + jetzt.getMinutes() * 60 + jetzt.getSeconds() - beginnMinuten(t) * 60;
+  if (s < 0) return s > -7200 ? { vorher: -s } : null;
+  for (let i = 0; i < g.length; i++) { if (s < dauer(g[i])) return { i, rest: dauer(g[i]) - s }; s -= dauer(g[i]); }
+  return s < 1800 ? { fertig: true } : null;
+}
+function signal() {
+  try {
+    const a = live.ton; if (!a) return; a.resume();
+    for (const ab of [0, .35, .7]) { const o = a.createOscillator(), g = a.createGain(), z = a.currentTime + ab; o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.3, z); g.gain.exponentialRampToValueAtTime(.001, z + .3); o.start(z); o.stop(z + .3); }
+  } catch { /* ohne Ton */ }
+  navigator.vibrate?.([300, 150, 300]);
+}
+/* Der Browser erlaubt Ton erst nach einem Tippen. */
+addEventListener('pointerdown', () => { if (live && !live.ton) try { live.ton = new AudioContext(); } catch { /* ohne Ton */ } });
+const wachBleiben = async () => { try { if (live && !live.sperre && document.visibilityState === 'visible') { const s = await navigator.wakeLock.request('screen'); if (!live) return s.release(); live.sperre = s; s.addEventListener('release', () => { if (live) live.sperre = null; }); } } catch { /* nicht unterstützt */ } };
+document.addEventListener('visibilitychange', wachBleiben);
+function platzEnde() { if (!live) return; clearInterval(live.uhr); live.sperre?.release(); live.ton?.close(); live = null; }
+
+function platz(id) {
+  const t = trainingVon(id), g = t ? schritte(id) : [];
+  if (!g.length) return zeige(kopf('Auf dem Platz', '#', 'Trainings'), el('p', {}, 'Dieses Training hat noch keine Teile.'));
+  if (live?.id !== id) { platzEnde(); const p = nachUhr(t, g); live = { id, i: p?.i ?? 0, folgen: !!p, rest: null, ende: null }; }
+  if (live.i >= g.length) live.i = 0;
+  const l = live, block = g[l.i], letzter = l.i === g.length - 1;
+  l.rest ??= dauer(block);
+  const anzeige = el('div', { class: 'uhr', role: 'timer' }), hinweis = el('p', { class: 'leise', role: 'status' });
+  const gehe = i => { l.i = i; l.folgen = false; l.rest = dauer(g[i]); l.ende = null; l.gemeldet = false; platz(id); scrollTo(0, 0); };
+  const los = el('button', { type: 'button', onclick: () => { if (l.ende) { l.rest = Math.max(0, (l.ende - Date.now()) / 1000); l.ende = null; } else l.ende = Date.now() + l.rest * 1000; tick(); } });
+  const inhalte = block.map(teilInhalt), naechster = g[l.i + 1];
+  const folgenMoeglich = nachUhr(t, g);
+
+  zeige(kopf(teilTitel(block[0]) || blockName(block[0]), `#training/${id}`, 'Training'),
+    el('p', { class: 'leise' }, `${blockName(block[0])} · Teil ${l.i + 1} von ${g.length}`), anzeige, hinweis,
+    l.folgen ? null : los,
+    !l.folgen && folgenMoeglich ? el('button', { type: 'button', class: 'zweit', onclick: () => { l.folgen = true; l.ende = null; l.i = nachUhr(t, g)?.i ?? l.i; platz(id); } }, 'Der Uhrzeit folgen') : null,
+    el('div', { class: 'paar' }, el('button', { type: 'button', class: 'zweit', disabled: l.i === 0, onclick: () => gehe(l.i - 1) }, 'Zurück'), el('button', { type: 'button', class: 'zweit', disabled: letzter, onclick: () => gehe(l.i + 1) }, 'Weiter')),
+    ...inhalte.flatMap((x, i) => [i ? el('h2', { class: 'dazu' }, `Dazu: ${teilTitel(block[i]) || blockName(block[i])}`) : null, x.leer ? null : x.feld]),
+    el('p', { class: 'leise danach' }, naechster ? `Danach: ${teilTitel(naechster[0]) || blockName(naechster[0])}` : 'Das ist der letzte Teil.'));
+  skizzenZeigen(inhalte.flatMap(x => x.bilder));
+
+  function tick() {
+    if (live !== l) return;
+    if (l.folgen) {
+      const p = nachUhr(t, g);
+      if (!p) { l.folgen = false; return platz(id); }
+      if (p.vorher) { anzeige.textContent = p.vorher >= 3600 ? `${Math.floor(p.vorher / 3600)}:${minSek(p.vorher % 3600)}` : minSek(p.vorher); hinweis.textContent = `Beginn um ${uhr(beginnMinuten(t))} Uhr`; return; }
+      if (p.fertig) { if (!l.gemeldet) { l.gemeldet = true; signal(); } anzeige.textContent = '00:00'; hinweis.textContent = 'Das Training ist zu Ende.'; return; }
+      if (p.i !== l.i) { l.i = p.i; l.rest = null; signal(); platz(id); return scrollTo(0, 0); }
+      anzeige.textContent = minSek(p.rest); hinweis.textContent = 'Folgt der Uhrzeit, mit Ton beim Wechsel.'; return;
+    }
+    const rest = l.ende ? (l.ende - Date.now()) / 1000 : l.rest;
+    anzeige.textContent = rest < 0 ? `+${minSek(-rest)}` : minSek(Math.ceil(rest)); anzeige.classList.toggle('meldung', rest < 0);
+    los.textContent = l.ende ? 'Pause' : l.rest < dauer(block) ? 'Weiterlaufen' : 'Zeit starten'; hinweis.textContent = '';
+    if (rest <= 0 && l.ende && !l.gemeldet) { l.gemeldet = true; signal(); }
+  }
+  clearInterval(l.uhr); l.uhr = setInterval(tick, 500); tick(); wachBleiben();
+}

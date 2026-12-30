@@ -7,8 +7,10 @@ Dieses Repo enthält nur den Code. Zugang zur App haben nur eingeladene Personen
 |---|---|
 | `app/` | Die App (HTML, CSS, JavaScript ohne Build) |
 | `supabase/migrations/` | Aufbau der Datenbank in nummerierten Schritten, mit allen Zugriffsregeln |
-| `tests/` | Prüfung der Zugriffsrechte, der Anmeldung und der Übungen, mit erfundenen Daten |
+| `tests/` | Prüfung der Zugriffsrechte, der Anmeldung, der Übungen, der Trainings und des Betriebs ohne Netz, mit erfundenen Daten |
 | `scripts/` | Bauen, Datenbank aktualisieren, auf Daten im Code prüfen |
 | `docs/einrichten.md` | Einmalige Einrichtung, Schritt für Schritt |
+
+Ohne Netz: `app/sw.js` legt die App auf dem Gerät ab, `app/offline.js` den letzten Stand der Daten und die Skizzen der nächsten 7 Tage. Neue Dateien in `app/` gehören in die Liste in `app/sw.js`.
 
 Regeln für Änderungen stehen in `CLAUDE.md`.
