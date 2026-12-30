@@ -1,0 +1,87 @@
+'use strict';
+/* Übungen aus einer Datei übernehmen. Nur für den Inhaber, die Datenbank prüft das nochmals.
+   Aufbau der Datei: { format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], skizzen: { 'bibliothek/name.jpg': 'data:image/jpeg;base64,…' } }
+   Was es schon gibt, bleibt unverändert. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
+const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
+
+async function vorhandeneSkizzen() {
+  const da = new Set();
+  for (let ab = 0; ; ab += 1000) {
+    const { data, error } = await db.storage.from('skizzen').list('bibliothek', { limit: 1000, offset: ab, sortBy: { column: 'name', order: 'asc' } });
+    if (error) throw error;
+    data.forEach(d => da.add(`bibliothek/${d.name}`));
+    if (data.length < 1000) return da;
+  }
+}
+function alsDatei(dataUrl) {
+  const [, art, inhalt] = dataUrl.match(/^data:(image\/(?:jpeg|png|webp|svg\+xml));base64,(.+)$/) || [];
+  if (!art) throw new Error('Skizze hat ein falsches Format');
+  return new Blob([Uint8Array.from(atob(inhalt), z => z.charCodeAt(0))], { type: art });
+}
+
+async function einlesen(datei, melde) {
+  let d;
+  try { d = JSON.parse(await datei.text()); } catch { throw new Error('Diese Datei passt nicht.'); }
+  if (d?.format !== 'trainer-app-uebungen-1' || !Array.isArray(d.uebungen) || !Array.isArray(d.quellen)) throw new Error('Diese Datei passt nicht.');
+  const skizzen = d.skizzen || {}, da = await vorhandeneSkizzen();
+  const verwendet = new Set(d.uebungen.flatMap(u => u.skizzen || []));
+  for (const p of verwendet) if (!da.has(p) && !skizzen[p] || !/^bibliothek\/[\w.-]+$/.test(p)) throw new Error('In der Datei fehlen Skizzen.');
+  const offen = [...verwendet].filter(p => !da.has(p)), total = offen.length;
+  let fertig = 0;
+  const arbeiter = async () => {
+    for (let p; (p = offen.pop());) {
+      const blob = alsDatei(skizzen[p]);
+      for (let versuch = 1; ; versuch++) {
+        const { error } = await db.storage.from('skizzen').upload(p, blob, { contentType: blob.type, cacheControl: '31536000' });
+        if (!error || /exists|duplicate/i.test(`${error.message} ${error.error}`)) break;
+        if (versuch === 3) { offen.length = 0; throw error; }
+        await new Promise(r => setTimeout(r, 1000 * versuch));
+      }
+      melde(`Skizzen: ${++fertig} von ${total}`);
+    }
+  };
+  await Promise.all(Array.from({ length: 5 }, arbeiter));
+  const schreiben = async (tabelle, zeilen) => {
+    for (let i = 0; i < zeilen.length; i += 100) {
+      const { error } = await db.from(tabelle).upsert(zeilen.slice(i, i + 100), { onConflict: 'id', ignoreDuplicates: true });
+      if (error) throw error;
+      melde(`${tabelle === 'quellen' ? 'Quellen' : 'Übungen'}: ${Math.min(i + 100, zeilen.length)} von ${zeilen.length}`);
+    }
+  };
+  await schreiben('quellen', d.quellen.map(({ id, name, fremd }) => ({ id, name, fremd: !!fremd })));
+  /* Jede Zeile hat dieselben Spalten. person bleibt leer: gemeinsame Bibliothek. */
+  await schreiben('uebungen', d.uebungen.map(u => ({ person: null, ...Object.fromEntries(SPALTEN.map(s => [s, u[s] ?? ({ skizzen: [], gesperrt: false, beschreibung: '', organisation: '', coaching: '', variationen: '' })[s] ?? null])) })));
+}
+
+function mehrZeigen() {
+  const status = el('p', { role: 'status' });
+  const datei = el('input', { id: 'datei', type: 'file', accept: '.json,application/json' });
+  const knopf = el('button', { type: 'submit' }, 'Einlesen');
+  const inhaber = bib.ich.rolle === 'inhaber';
+  zeige(kopf('Mehr'),
+    inhaber && bib.quellen.size ? el('section', { class: 'kasten' }, el('h2', {}, 'Quellen sperren'),
+      el('p', { class: 'leise' }, 'Gesperrte Quellen siehst nur du. Das zählt, sobald du jemanden einlädst.'),
+      ...[...bib.quellen.values()].map(q => schalter(q.name, q.gesperrt, async an => {
+        const { data, error } = await db.from('quellen').update({ gesperrt: an }).eq('id', q.id).select('id');
+        if (!error && data.length) q.gesperrt = an;
+        return error || (data.length ? null : {});
+      }))) : null,
+    inhaber ? el('section', { class: 'kasten' }, el('h2', {}, 'Übungen einlesen'),
+      el('p', { class: 'leise' }, 'Vorhandene Übungen bleiben unverändert. Lass die App offen, bis alles gespeichert ist.'),
+      el('form', { onsubmit: async e => {
+        e.preventDefault(); if (!datei.files[0]) { status.textContent = 'Wähle zuerst eine Datei.'; return; }
+        knopf.disabled = datei.disabled = true; status.className = ''; status.textContent = 'Datei wird gelesen …';
+        try {
+          const vorher = bib.uebungen.length;
+          await einlesen(datei.files[0], t => { status.textContent = t; });
+          await bibliothekLaden(bib.ich);
+          status.textContent = `Fertig. ${bib.uebungen.length - vorher} neu, insgesamt ${bib.uebungen.length}.`;
+        } catch (f) {
+          status.className = 'meldung';
+          status.textContent = /^(Diese Datei|In der Datei)/.test(f.message) ? f.message : `${fehlertext(f)} Lies dieselbe Datei nochmals ein, es geht dort weiter.`;
+        }
+        knopf.disabled = datei.disabled = false;
+      } }, el('label', { for: 'datei' }, 'Datei'), datei, knopf), status) : null,
+    el('section', { class: 'kasten' }, el('h2', {}, 'Konto'), el('p', {}, `Angemeldet als ${bib.ich.name || 'Trainer'}${inhaber ? ', Inhaber dieser App' : ''}.`),
+      el('button', { type: 'button', class: 'zweit', onclick: abmelden }, 'Abmelden')));
+}

@@ -62,20 +62,40 @@ function codeEingabe(adresse, hinweis) {
 const abmelden = () => db.auth.signOut({ scope: 'local' });
 
 async function start(sitzung) {
-  if (!sitzung) return anmeldung();
+  bib = null; document.body.classList.remove('drin');
+  if (!sitzung) { filter = { ...LEER }; links.clear(); listenplatz = 0; return anmeldung(); }
   const { data: ich, error } = await db.from('personen').select('name, rolle, aktiv').eq('id', sitzung.user.id).maybeSingle();
   if (error) return zeige(el('h1', {}, 'Trainer-App'), meldung(fehlertext(error)), el('button', { type: 'button', onclick: () => start(sitzung) }, 'Nochmals versuchen'));
   if (!ich || !ich.aktiv) return zeige(el('h1', {}, 'Kein Zugang'), el('p', {}, 'Diese Adresse ist nicht eingeladen oder wurde gesperrt.'), el('button', { type: 'button', onclick: abmelden }, 'Abmelden'));
-  const { count } = await db.from('uebungen').select('id', { count: 'exact', head: true });
-  zeige(el('h1', {}, ich.name ? `Hallo ${ich.name}` : 'Hallo'),
-    el('p', {}, `Die Anmeldung funktioniert. In der Bibliothek ${count === 1 ? 'ist 1 Übung' : `sind ${count ?? 0} Übungen`}.`),
-    ich.rolle === 'inhaber' ? el('p', { class: 'leise' }, 'Du bist Inhaber dieser App.') : null,
-    el('button', { type: 'button', onclick: abmelden }, 'Abmelden'));
+  zeige(el('p', {}, 'Übungen werden geladen …'));
+  try { await bibliothekLaden({ ...ich, id: sitzung.user.id }); } catch (e) {
+    return zeige(el('h1', {}, 'Trainer-App'), meldung(fehlertext(e)), el('button', { type: 'button', onclick: () => start(sitzung) }, 'Nochmals versuchen'));
+  }
+  if (zuletzt === sitzung.user.id) seite(); else bib = null;   // inzwischen abgemeldet
 }
 
+/* Kopf jeder Seite: Zurück oder Navigation, dann der Titel. */
+const kopf = (titel, zurueck) => el('header', {},
+  zurueck ? el('a', { class: 'zurueck', href: zurueck }, '‹ Übungen') : el('nav', { 'aria-label': 'Bereiche' },
+    ...[['#', 'Übungen'], ['#mehr', 'Mehr']].map(([h, t]) => el('a', { href: h, 'aria-current': t === titel ? 'page' : null }, t))),
+  el('h1', { tabindex: '-1' }, titel));
+
+function seite() {
+  if (!bib) return;
+  document.body.classList.add('drin');
+  const [ort, id] = location.hash.slice(1).split('/');
+  if (ort === 'uebung' && id) { let k = id; try { k = decodeURIComponent(id); } catch { /* bleibt */ } uebungZeigen(k); }
+  else if (ort === 'mehr') { mehrZeigen(); scrollTo(0, 0); }
+  else listeZeigen();
+}
+let ortJetzt = location.hash;
+addEventListener('scroll', () => { if (bib && !/^#(uebung|mehr)/.test(location.hash) && ortJetzt === location.hash) listenplatz = scrollY; }, { passive: true });
+addEventListener('hashchange', () => { seite(); ortJetzt = location.hash; });
+history.scrollRestoration = 'manual';
+
+let zuletzt;
 if (!db) zeige(el('h1', {}, 'Trainer-App'), el('p', {}, 'Die App ist noch nicht mit der Datenbank verbunden.'));
 else {
-  let zuletzt;
   /* Nicht im Rückruf auf die Datenbank warten, sonst blockiert sich die Bibliothek selbst. */
   db.auth.onAuthStateChange((ereignis, sitzung) => {
     const wer = sitzung ? sitzung.user.id : null;
