@@ -49,7 +49,7 @@ function codeEingabe(adresse, hinweis) {
   const code = el('input', { id: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9 ]{6,12}', required: true });
   const knopf = el('button', { type: 'submit' }, 'Anmelden');
   zeige(el('h1', {}, 'Schau in deine E-Mails'), hinweis ? meldung(hinweis) : null,
-    el('p', {}, `Falls ${adresse} eingeladen ist, kommt gleich eine E-Mail. Gib den Code ein oder tippe auf den Link in der E-Mail.`),
+    el('p', {}, `Falls ${adresse} eingeladen ist, kommt gleich eine E-Mail. Gib den Code aus der E-Mail hier ein.`),
     el('form', { onsubmit: async ev => {
       ev.preventDefault(); knopf.disabled = true;
       const { error } = await db.auth.verifyOtp({ email: adresse, token: code.value.replace(/\D/g, ''), type: 'email' });
