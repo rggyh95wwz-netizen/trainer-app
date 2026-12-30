@@ -10,7 +10,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     const f = path.join(APP, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
     if (!f.startsWith(APP) || !fs.existsSync(f)) return a.writeHead(404).end();
     let inhalt = fs.readFileSync(f);
-    if (f.endsWith('konfig.js') && !server.leer) inhalt = String(inhalt).replace(/test: \{[^}]*\}/, "test: { url: 'https://probe.supabase.co', schluessel: 'sb_publishable_probe' }");
+    if (f.endsWith('konfig.js')) inhalt = String(inhalt).replace(/test: \{[^}]*\}/, server.leer ? "test: { url: '', schluessel: '' }" : "test: { url: 'https://probe.supabase.co', schluessel: 'sb_publishable_probe' }");
     a.writeHead(200, { 'content-type': TYP[path.extname(f)] || 'text/plain' }).end(inhalt);
   }).listen(0);
   const adresse = `http://localhost:${server.address().port}/`;
