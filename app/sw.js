@@ -1,0 +1,26 @@
+'use strict';
+/* Legt die App auf dem Gerät ab, damit sie ohne Netz startet. Daten speichert offline.js, nicht dieser Teil.
+   Jede Version hat ihren eigenen Speicher. So passen die Dateien immer zusammen. */
+const VERSION = 'Entwicklung';
+const VORNE = `trainer-huelle|${self.registration.scope}|`, NAME = VORNE + VERSION;
+const DATEIEN = ['./', 'app.css', 'konfig.js', 'lib/supabase-2.121.0.js', 'offline.js', 'uebungen.js', 'trainings.js', 'planen.js', 'platz.js', 'einlesen.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
+const ADRESSEN = new Set(DATEIEN.map(d => new URL(d, self.registration.scope).href));
+
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const speicher = await caches.open(NAME);
+  await Promise.all([...ADRESSEN].map(async a => {
+    const antwort = await fetch(new Request(a, { cache: 'reload' }));
+    if (!antwort.ok) throw new Error(a);
+    await speicher.put(a, antwort);
+  }));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const n of await caches.keys()) if (n.startsWith(VORNE) && n !== NAME) await caches.delete(n);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', e => {
+  const adresse = e.request.url.split(/[?#]/)[0];
+  if (e.request.method !== 'GET' || !ADRESSEN.has(adresse)) return;
+  e.respondWith((async () => (await (await caches.open(NAME)).match(adresse)) || fetch(e.request))());
+});

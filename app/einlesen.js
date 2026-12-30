@@ -1,6 +1,6 @@
 'use strict';
 /* Übungen aus einer Datei übernehmen. Nur für den Inhaber, die Datenbank prüft das nochmals.
-   Aufbau der Datei: { format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], skizzen: { 'bibliothek/name.jpg': 'data:image/jpeg;base64,…' } }
+   Aufbau der Datei: { format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], vorlagen: [{ id, code, titel, …, teile: [] }], skizzen: { 'bibliothek/name.jpg': 'data:image/jpeg;base64,…' } }
    Was es schon gibt, bleibt unverändert. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
 const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
 
@@ -51,6 +51,16 @@ async function einlesen(datei, melde) {
   await schreiben('quellen', d.quellen.map(({ id, name, fremd }) => ({ id, name, fremd: !!fremd })));
   /* Jede Zeile hat dieselben Spalten. person bleibt leer: gemeinsame Bibliothek. */
   await schreiben('uebungen', d.uebungen.map(u => ({ person: null, ...Object.fromEntries(SPALTEN.map(s => [s, u[s] ?? ({ skizzen: [], gesperrt: false, beschreibung: '', organisation: '', coaching: '', variationen: '' })[s] ?? null])) })));
+  /* Vorlagen nur mit ihren Teilen. Eine ohne Teile stammt aus einem Abbruch und wird ergänzt. */
+  const vorlagen = d.vorlagen || [], mitTeilen = new Set((await alle('training_teile', 'id, training_id', 'id')).map(x => x.training_id));
+  let v = 0;
+  for (const { teile, ...t } of vorlagen) {
+    melde(`Vorlagen: ${++v} von ${vorlagen.length}`);
+    if (mitTeilen.has(t.id)) continue;
+    let { error } = await db.from('trainings').upsert({ ...t, vorlage: true, fuer_alle: true }, { onConflict: 'id', ignoreDuplicates: true });
+    if (!error) ({ error } = await db.from('training_teile').insert(teile.map((x, i) => ({ ...x, training_id: t.id, pos: i + 1 }))));
+    if (error) throw error;
+  }
 }
 
 function mehrZeigen() {
@@ -58,7 +68,7 @@ function mehrZeigen() {
   const datei = el('input', { id: 'datei', type: 'file', accept: '.json,application/json' });
   const knopf = el('button', { type: 'submit' }, 'Einlesen');
   const inhaber = bib.ich.rolle === 'inhaber';
-  zeige(kopf('Mehr'),
+  zeige(kopf('Mehr'), teamsFeld(),
     inhaber && bib.quellen.size ? el('section', { class: 'kasten' }, el('h2', {}, 'Quellen sperren'),
       el('p', { class: 'leise' }, 'Gesperrte Quellen siehst nur du. Das zählt, sobald du jemanden einlädst.'),
       ...[...bib.quellen.values()].map(q => schalter(q.name, q.gesperrt, async an => {
@@ -74,8 +84,8 @@ function mehrZeigen() {
         try {
           const vorher = bib.uebungen.length;
           await einlesen(datei.files[0], t => { status.textContent = t; });
-          await bibliothekLaden(bib.ich);
-          status.textContent = `Fertig. ${bib.uebungen.length - vorher} neu, insgesamt ${bib.uebungen.length}.`;
+          datenSetzen(await datenHolen(bib.ich)); merken();
+          status.textContent = `Fertig. ${bib.uebungen.length - vorher} neu, insgesamt ${bib.uebungen.length}. Vorlagen: ${bib.roh.trainings.filter(t => t.vorlage).length}.`;
         } catch (f) {
           status.className = 'meldung';
           status.textContent = /^(Diese Datei|In der Datei)/.test(f.message) ? f.message : `${fehlertext(f)} Lies dieselbe Datei nochmals ein, es geht dort weiter.`;

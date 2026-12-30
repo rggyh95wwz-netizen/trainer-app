@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14532d">
@@ -14,11 +14,16 @@
 </head>
 <body>
 <p id="testband" hidden>Testversion</p>
+<p id="ohnenetz" role="status" hidden></p>
 <main id="ansicht"><p>Wird geladen …</p></main>
 <footer id="version"></footer>
 <script src="konfig.js"></script>
 <script src="lib/supabase-2.121.0.js"></script>
+<script src="offline.js"></script>
 <script src="uebungen.js"></script>
+<script src="trainings.js"></script>
+<script src="planen.js"></script>
+<script src="platz.js"></script>
 <script src="einlesen.js"></script>
 <script src="app.js"></script>
 </body>

@@ -40,7 +40,7 @@ Steht im README von `trainer-app-daten`.
 
 ## 7. Übungen einlesen
 
-1. Im Repo `trainer-app-daten` mit `scripts/uebernahme.py` die Datei mit Übungen und Skizzen erstellen. Sie gehört nie in dieses Repo.
+1. Im Repo `trainer-app-daten` mit `scripts/uebernahme.py` die Datei mit Übungen, Vorlagen und Skizzen erstellen. Sie gehört nie in dieses Repo.
 2. In der App als Inhaber **Mehr, Übungen einlesen** wählen. Zuerst in der Testversion, dann im Betrieb.
 
 Vorhandene Übungen bleiben unverändert. Nach einem Abbruch dieselbe Datei nochmals einlesen.
