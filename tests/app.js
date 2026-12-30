@@ -226,7 +226,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await knopf('Der Uhrzeit folgen').click(); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor();
     await knopf('Nächster Teil').click(); await s.getByRole('link', { name: 'Zum Rückblick' }).click(); await s.getByRole('heading', { name: 'Wie war es?' }).waitFor();
     await s.getByRole('group', { name: /Rondo/ }).getByRole('button', { name: '5 Sterne' }).click(); await s.getByText('Gespeichert.').waitFor(); assert.equal(anfragen.filter(a => a[0].endsWith('/bewertungen') && a[2] === 'POST').at(-1)[1].sterne, 5);
-    await s.getByLabel('Rückblick, nur für dich').fill('Mehr Bälle'); await s.clock.runFor(1500); await bild(s, 'rueckblick'); assert.equal(db.trainings[0].rueckblick, 'Mehr Bälle');
+    await s.getByLabel('Rückblick, nur für dich').fill('Mehr Bälle'); await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); await bild(s, 'rueckblick'); assert.equal(db.trainings[0].rueckblick, 'Mehr Bälle');
   });
   await lauf('Speichern ohne Verbindung holt nach', plan(), async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Ändern' }).click(); await s.getByText('Thema, Datum und Ziele').click();
