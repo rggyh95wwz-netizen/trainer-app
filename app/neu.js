@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 15, datum: '2027-01-01', titel: 'Bewegte Bilder', punkte: ['Übungen können ein kurzes bewegtes Bild zeigen. Es läuft von selbst, ohne Ton und ohne Vorspann.', 'Dazu kommt ein Schrittbild mit kurzen Sätzen für die Kinder.', 'Beides ist auf dem Platz auch ohne Netz da.'] },
   { pr: 14, datum: '2027-01-01', titel: 'Wer kommt ins Training?', punkte: ['Die App zeigt, wer sich in Sportmember angemeldet hat, nur mit Vornamen.', 'Die Anzahl Personen ist beim Planen ausgefüllt, sobald die Hälfte geantwortet hat.', 'Auch Claude kennt die Anmeldungen und fragt nicht mehr danach.', 'Verbinden unter «Mehr» mit einem Code aus der FCF Staff App.'] },
   { pr: 13, datum: '2027-01-01', titel: 'Claude fragt weniger', punkte: ['Claude schaut zuerst in der App nach Team, Zeit und letzten Trainings.', 'Es fragt nur noch, was dort nicht steht, zum Beispiel das Thema.'] },
   { pr: 12, datum: '2027-01-01', titel: 'Kurzhilfe beim Planen', punkte: ['Schreib oder sprich, was anders ist: «Nur 12 da», «75 Minuten», «Mehr Spiel» oder «Andere Übung».', 'Du siehst zuerst den Vorschlag und übernimmst oder verwirfst ihn.', 'Für alles Längere geht es weiter in der Claude-App.'] },

@@ -1,7 +1,8 @@
 'use strict';
 /* Übungen aus einer Datei übernehmen. Nur für den Inhaber, die Datenbank prüft das nochmals.
    Aufbau der Datei: { format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], vorlagen: [{ id, code, titel, …, teile: [] }], skizzen: { 'bibliothek/name.jpg': 'data:image/jpeg;base64,…' } }
-   Was es schon gibt, bleibt unverändert. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
+   Dazu freiwillig bilder: { 'id der Übung': { vorne: ['bibliothek/clip-1.webp'], weg: [] } }: neue Bilder für bestehende Übungen, zuvorderst. Die übrigen Bilder bleiben.
+   Sonst bleibt unverändert, was es schon gibt. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
 const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
 
 async function vorhandeneSkizzen() {
@@ -24,7 +25,8 @@ async function einlesen(datei, melde) {
   try { d = JSON.parse(await datei.text()); } catch { throw new Error('Diese Datei passt nicht.'); }
   if (d?.format !== 'trainer-app-uebungen-1' || !Array.isArray(d.uebungen) || !Array.isArray(d.quellen)) throw new Error('Diese Datei passt nicht.');
   const skizzen = d.skizzen || {}, da = await vorhandeneSkizzen();
-  const verwendet = new Set(d.uebungen.flatMap(u => u.skizzen || []));
+  const bilder = Object.entries(d.bilder || {});
+  const verwendet = new Set([...d.uebungen.flatMap(u => u.skizzen || []), ...bilder.flatMap(([, b]) => b.vorne)]);
   for (const p of verwendet) if (!da.has(p) && !skizzen[p] || !/^bibliothek\/[\w.-]+$/.test(p)) throw new Error('In der Datei fehlen Skizzen.');
   const offen = [...verwendet].filter(p => !da.has(p)), total = offen.length;
   let fertig = 0;
@@ -51,6 +53,16 @@ async function einlesen(datei, melde) {
   await schreiben('quellen', d.quellen.map(({ id, name, fremd }) => ({ id, name, fremd: !!fremd })));
   /* Jede Zeile hat dieselben Spalten. person bleibt leer: gemeinsame Bibliothek. */
   await schreiben('uebungen', d.uebungen.map(u => ({ person: null, ...Object.fromEntries(SPALTEN.map(s => [s, u[s] ?? ({ skizzen: [], gesperrt: false, beschreibung: '', organisation: '', coaching: '', variationen: '' })[s] ?? null])) })));
+  let n = 0;
+  if (bilder.length) {
+    const da = new Map((await alle('uebungen', 'id, person, skizzen', 'id')).filter(u => !u.person).map(u => [u.id, u.skizzen]));
+    for (const [id, { vorne, weg = [] }] of bilder) {
+      if (!da.has(id)) continue;
+      const { data, error } = await db.from('uebungen').update({ skizzen: [...vorne, ...da.get(id).filter(p => !vorne.includes(p) && !weg.includes(p))] }).eq('id', id).select('id');
+      if (error || !data.length) throw error || new Error('nicht gespeichert');
+      melde(`Bilder: ${++n} von ${bilder.length}`);
+    }
+  }
   /* Vorlagen nur mit ihren Teilen. Eine ohne Teile stammt aus einem Abbruch und wird ergänzt. */
   const vorlagen = d.vorlagen || [], mitTeilen = new Set((await alle('training_teile', 'id, training_id', 'id')).map(x => x.training_id));
   let v = 0;
@@ -61,6 +73,7 @@ async function einlesen(datei, melde) {
     if (!error) ({ error } = await db.from('training_teile').insert(teile.map((x, i) => ({ ...x, training_id: t.id, pos: i + 1 }))));
     if (error) throw error;
   }
+  return n;
 }
 
 function mehrZeigen() {
@@ -77,15 +90,15 @@ function mehrZeigen() {
         return error || (data.length ? null : {});
       }))) : null,
     inhaber ? el('section', { class: 'kasten' }, el('h2', {}, 'Übungen einlesen'),
-      el('p', { class: 'leise' }, 'Vorhandene Übungen bleiben unverändert. Lass die App offen, bis alles gespeichert ist.'),
+      el('p', { class: 'leise' }, 'Vorhandene Übungen bleiben, höchstens neue Bilder kommen dazu. Lass die App offen, bis alles gespeichert ist.'),
       el('form', { onsubmit: async e => {
         e.preventDefault(); if (!datei.files[0]) { status.textContent = 'Wähle zuerst eine Datei.'; return; }
         knopf.disabled = datei.disabled = true; status.className = ''; status.textContent = 'Datei wird gelesen …';
         try {
           const vorher = bib.uebungen.length;
-          await einlesen(datei.files[0], t => { status.textContent = t; });
+          const mitBildern = await einlesen(datei.files[0], t => { status.textContent = t; });
           datenSetzen(await datenHolen(bib.ich)); merken();
-          status.textContent = `Fertig. ${bib.uebungen.length - vorher} neu, insgesamt ${bib.uebungen.length}. Vorlagen: ${bib.roh.trainings.filter(t => t.vorlage).length}.`;
+          status.textContent = `Fertig. ${bib.uebungen.length - vorher} neu, insgesamt ${bib.uebungen.length}. Vorlagen: ${bib.roh.trainings.filter(t => t.vorlage).length}.${mitBildern ? ` Neue Bilder bei ${mitBildern} Übungen.` : ''}`;
         } catch (f) {
           status.className = 'meldung';
           status.textContent = /^(Diese Datei|In der Datei)/.test(f.message) ? f.message : `${fehlertext(f)} Lies dieselbe Datei nochmals ein, es geht dort weiter.`;
