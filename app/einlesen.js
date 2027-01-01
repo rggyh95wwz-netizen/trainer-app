@@ -6,6 +6,7 @@
    kommentare: { 'id der Übung': 'https://…' }: Video, in dem Trainer über die Übung sprechen. Ein vorhandenes bleibt.
    texte: { 'id der Übung': { titel, beschreibung, organisation, coaching, variationen } }: Texte neu setzen, zum Beispiel nach dem Zusammenlegen. Felder, die fehlen, bleiben.
    varianten: { 'id der Übung': [{ titel, spieler, tore, a, b, feld, skizzen }] }: Spielerzahl und Torart als Baukasten, siehe varianten.js.
+   aufbau: { 'id der Übung': { b, h, p, e: [] } }: Hütchen, Tore und Masse für den Umbau, siehe umbau.js.
    doppelt: { 'alte id': ['id 1', 'id 2'] }: Die Übung wird aufgeteilt, im Training steht danach jede einzeln.
    doppelt: { 'alte id': 'neue id' }: Der doppelte Eintrag kommt weg. In Trainings bleibt sein Titel stehen. Trainings, Sterne, Favoriten und Notiz des Inhabers ziehen zur neuen Übung um. Die von anderen Personen nicht: nur brauchen, solange niemand sonst dabei ist.
    Sonst bleibt unverändert, was es schon gibt. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
@@ -70,8 +71,8 @@ async function einlesen(datei, melde) {
     }
   }
   const ok = ({ data, error }, leer) => { if (error || !leer && !data.length) throw error || new Error('nicht gespeichert'); return data; };
-  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), kommentare = Object.entries(d.kommentare || {}), texte = Object.entries(d.texte || {}), varianten = Object.entries(d.varianten || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
-  if (videos.length || doppelt.length || kommentare.length || texte.length || varianten.length) {
+  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), kommentare = Object.entries(d.kommentare || {}), texte = Object.entries(d.texte || {}), varianten = Object.entries(d.varianten || {}), aufbau = Object.entries(d.aufbau || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
+  if (videos.length || doppelt.length || kommentare.length || texte.length || varianten.length || aufbau.length) {
     const da = new Map((await alle('uebungen', 'id, person, titel, video, video_ab, video_bis, video_extern, video_kommentar', 'id')).filter(u => !u.person).map(u => [u.id, u]));
     for (const [id, v] of videos) {
       const u = da.get(id); if (!u) continue;
@@ -94,6 +95,12 @@ async function einlesen(datei, melde) {
       if (!da.has(id)) continue;
       ok(await db.from('uebungen').update({ varianten: liste }).eq('id', id).select('id'));
       if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde('Varianten werden gespeichert …');
+    }
+    let m = 0;
+    for (const [id, a] of aufbau) {
+      if (!da.has(id)) continue;
+      ok(await db.from('uebungen').update({ aufbau: a }).eq('id', id).select('id'));
+      if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde(`Aufbau: ${++m} von ${aufbau.length}`);
     }
     /* Eine Liste zerlegt die Übung: im Training steht danach jede einzeln, am gleichen Ort. */
     const weniger = doppelt.map(([alt, neu]) => [alt, ...[neu].flat()]).filter(([alt, ...neu]) => da.has(alt) && neu.length && neu.every(x => da.has(x) && x !== alt)), teile = weniger.length ? await alle('training_teile', 'id, training_id, pos, block, minuten, uebung_id', 'id') : [], benutzt = new Set(teile.map(x => x.uebung_id));

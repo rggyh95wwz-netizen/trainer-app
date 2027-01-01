@@ -104,7 +104,7 @@ function trainingZeigen(id) {
     el('div', { class: 'paar' },
       t.vorlage ? aendern ? el('button', { type: 'button', onclick: e => anlegen(e.target, status, () => kopie(t, { datum: tag || heuteTag() })) }, `Training für ${tag ? datumKurz(tag) : 'heute'} daraus machen`) : null
         : el('a', { class: 'knopf voll', href: `#platz/${id}` }, 'Auf den Platz'),
-      aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Ändern') : null), status, anmeldungListe(anmeldungZu(t)), claudeHinweis(t, () => trainingZeigen(id)),
+      aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Ändern') : null, t.vorlage ? null : el('a', { class: 'knopf', href: `#umbau/${id}` }, 'Umbau')), status, anmeldungListe(anmeldungZu(t)), claudeHinweis(t, () => trainingZeigen(id)),
     absatz('Lernziele', t.ziele), material.length ? absatz('Material', material.join('\n')) : null,
     ablaufBalken(id), el('div', { class: 'teile' }, ...teile.map((x, i) => {
       const { feld, bilder, leer } = teilInhalt(x);
