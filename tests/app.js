@@ -25,9 +25,9 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
 
   const bild = async (s, name, ganz = false) => { if (process.env.BILDER) { await s.waitForTimeout(300); await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: ganz }); } };
   /* NUR=Text führt nur passende Fälle aus. */
-  async function lauf(name, { person, codeFalsch = false, unbekannt = false, uebungen = [], quellen = [], bewertungen = [], trainings = [], training_teile = [], teams = [], schreibfehler = false, huelle = false, uhr, gross = false, dunkel = false }, pruefe) {
+  async function lauf(name, { person, codeFalsch = false, unbekannt = false, uebungen = [], quellen = [], bewertungen = [], trainings = [], training_teile = [], teams = [], verein_zugang = [], schreibfehler = false, huelle = false, uhr, gross = false, dunkel = false }, pruefe) {
     if (process.env.NUR && !name.includes(process.env.NUR)) return;
-    const kontext = await browser.newContext({ viewport: gross ? { width: 1280, height: 800 } : { width: 390, height: 844 }, colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: huelle ? 'allow' : 'block' }), seite = await kontext.newPage(), fehler = [], anfragen = [], tabellen = { uebungen, quellen, bewertungen, trainings, training_teile, teams };
+    const kontext = await browser.newContext({ viewport: gross ? { width: 1280, height: 800 } : { width: 390, height: 844 }, colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: huelle ? 'allow' : 'block' }), seite = await kontext.newPage(), fehler = [], anfragen = [], tabellen = { uebungen, quellen, bewertungen, trainings, training_teile, teams, verein_zugang };
     if (uhr) await seite.clock.install({ time: new Date(uhr) });
     seite.setDefaultTimeout(8000);
     seite.on('pageerror', e => fehler.push(e.message));
@@ -65,8 +65,8 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
         if (art === 'GET') { const ab = +(u.searchParams.get('offset') || 0), teil = tabelle.slice(ab, ab + 1000); return json(200, teil, { 'content-range': `${ab}-${ab + teil.length - 1}/${tabelle.length}` }); }
         if (schreibfehler) return json(403, { code: '42501', message: 'permission denied' });
         const z = tabelle.find(x => `eq.${x.id}` === u.searchParams.get('id'));
-        if (art === 'PATCH') { Object.assign(z, daten); return json(200, [{ id: z.id }]); }
-        if (art === 'DELETE') { tabelle.splice(tabelle.indexOf(z), 1); if (tabelle === trainings) tabellen.training_teile = tabellen.training_teile.filter(x => x.training_id !== z.id); return json(200, [{ id: z.id }]); }
+        if (art === 'PATCH') { Object.assign(z, daten); return json(200, [{ id: z?.id }]); }
+        if (art === 'DELETE') { tabelle.splice(tabelle.indexOf(z), 1); if (tabelle === trainings) tabellen.training_teile = tabellen.training_teile.filter(x => x.training_id !== z.id); return json(200, [{ id: z?.id }]); }
         if (tabelle !== bewertungen) for (const n of [daten].flat()) if (!tabelle.some(x => x.id === n.id)) tabelle.push(n);
         return json(201, []);
       }
@@ -78,6 +78,11 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     });
     await kontext.route('https://sudpqpimuisvokekmdoz.supabase.co/**', r => seite.ohneNetz ? r.abort() : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ heute: '2027-01-05', plaene: [{ art: 'winter', von: '2026-11-01', bis: '2027-03-31', pausen: [{ von: '2026-12-14', bis: '2027-01-06', grund: 'Winterpause' }], trainings: [
       { team: 'FF14', name: 'Juniorinnen FF14', tag: 3, von: '18:00', bis: '19:30', ort: 'Halle Nord', raum: 'oben' }, { team: 'FF14', name: 'Juniorinnen FF14', tag: 5, von: '17:30', bis: '19:00', ort: 'Kunstrasen', raum: '1' }, { team: 'FF14', name: 'Juniorinnen FF14', tag: 5, von: '17:30', bis: '19:00', ort: 'Kunstrasen', raum: '2' }, { team: 'H1', name: '1. Mannschaft (2. Liga)', tag: 4, von: '19:00', bis: '20:30', ort: 'Kunstrasen' }] }] }) }));
+    await kontext.route('https://sudpqpimuisvokekmdoz.supabase.co/functions/**', r => {
+      const kopf = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, a = { team: 'FF14', datum: '2027-01-08', von: '17:30', bis: '19:00', dabei: ['Lea', 'Mia K.', 'Mia L.'], verfuegbar: [], abgemeldet: ['Nora'], offen: ['Zoe'], weitere: 0, staff: 1 };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: kopf });
+      const gut = r.request().headers()['x-zugang'] === `fcf_${'a1'.repeat(32)}`; return r.fulfill({ status: gut ? 200 : 401, headers: kopf, contentType: 'application/json', body: JSON.stringify(gut ? { trainings: [a] } : {}) });
+    });
     await seite.goto(adresse);
     await pruefe(seite, anfragen, tabellen);
     assert.deepStrictEqual(fehler, [], name);
@@ -306,6 +311,17 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('button', { name: 'Training planen' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor(); const neu = db.trainings.at(-1); assert.deepEqual([neu.datum, neu.team_id, neu.beginn, neu.minuten], ['2027-01-08', db.teams[0].id, '17:30:00', 90]);
     await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Freitag, 8. Januar, 1 Training' }).waitFor(); assert.equal(await s.getByText('Noch nicht geplant.').count(), 0);
     await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByRole('button', { name: 'Entfernen' }).click(); await s.getByRole('button', { name: 'Wirklich entfernen?' }).click(); await s.getByText('Entfernt.').waitFor(); assert.equal(db.teams[0].fcf_team, null);
+  });
+  await lauf('Wer kommt ins Training', { ...plan(), teams: [{ id: 'v1', person: ID, name: 'FF14', fcf_team: 'FF14' }] }, async (s, anfragen, db) => {
+    const mehr = () => s.getByRole('link', { name: 'Mehr' }).first().click(), code = t => s.getByLabel('Code', { exact: true }).fill(t), verbinden = () => s.getByRole('button', { name: 'Verbinden' }).click();
+    await anmelden(s); await mehr(); await code('falsch'); await verbinden(); await s.getByText('Das ist kein Code').waitFor(); assert.equal(db.verein_zugang.length, 0); await bild(s, 'anmeldung-mehr', true);
+    await code(`fcf_${'b'.repeat(64)}`); await verbinden(); await s.getByText('Der Code gilt nicht mehr').waitFor(); await s.getByRole('button', { name: 'Entfernen' }).last().click(); await s.getByRole('button', { name: 'Wirklich entfernen?' }).click(); db.verein_zugang.length = 0;
+    await code(`fcf_${'a1'.repeat(32)}`); await verbinden(); await s.getByText('Verbunden. 1 Trainings gefunden.').waitFor();
+    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Freitag, 8. Januar, 1 noch zu planen' }).click(); await s.getByText('3 kommen · 1 abgemeldet · 1 offen').click(); await s.getByText('Dabei: Lea, Mia K., Mia L.').waitFor(); await bild(s, 'anmeldung-start');
+    await s.getByRole('button', { name: 'Training planen' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor(); assert.equal(db.trainings.at(-1).anzahl, 3);
+    await s.getByLabel('Anzahl Personen').fill('12'); await s.getByLabel('Anzahl Personen').blur(); await s.getByRole('button', { name: 'Mit 3 Personen planen' }).click(); assert.equal(await s.getByLabel('Anzahl Personen').inputValue(), '3'); await bild(s, 'anmeldung-planen');
+    await s.clock.runFor(3000); await s.locator('.speicher').getByText('Gespeichert.').waitFor();
+    assert.ok(!await s.evaluate(async () => { let t = JSON.stringify(localStorage); for (const n of await caches.keys()) { const c = await caches.open(n); for (const k of await c.keys()) t += await (await c.match(k)).text(); } return /Mia K|fcf_a1/.test(t); }), 'Namen und Code bleiben nicht auf dem Gerät');
   });
   await lauf('Claude verbinden und trennen', plan(), async (s, anfragen) => {
     server.oauth = { adresse: 'https://boese.test/x', grants: [{ client: { id: 'c', name: 'Claude' }, scopes: [], granted_at: '2027-01-01T08:00:00Z' }] };

@@ -29,8 +29,8 @@ async function freigabeZeigen() {
     anfrageWeg(); location.assign(d.redirect_url);
   };
   zeige(el('h1', { tabindex: '-1' }, 'Claude verbinden'), el('p', { class: 'leise' }, `${data.client?.name || 'Claude'} · ${new URL(data.redirect_uri).hostname}`),
-    el('section', { class: 'kasten' }, el('h2', {}, 'Claude darf'), el('ul', {}, ...['Übungen, Trainings und Vorlagen lesen', 'Trainingszeiten deiner Teams lesen', 'Trainings anlegen und ändern', 'neue eigene Übungen anlegen'].map(t => el('li', {}, t)))),
-    el('section', { class: 'kasten' }, el('h2', {}, 'Claude darf nicht'), el('ul', {}, ...['etwas löschen', 'Notizen, Rückblicke oder Namen sehen', 'Personen einladen oder sperren'].map(t => el('li', {}, t)))),
+    el('section', { class: 'kasten' }, el('h2', {}, 'Claude darf'), el('ul', {}, ...['Übungen, Trainings und Vorlagen lesen', 'Trainingszeiten deiner Teams lesen', 'sehen, wer ins Training kommt, nur mit Vornamen (falls unter «Mehr» verbunden)', 'Trainings anlegen und ändern', 'neue eigene Übungen anlegen'].map(t => el('li', {}, t)))),
+    el('section', { class: 'kasten' }, el('h2', {}, 'Claude darf nicht'), el('ul', {}, ...['etwas löschen', 'Notizen und Rückblicke sehen', 'Personen einladen oder sperren'].map(t => el('li', {}, t)))),
     el('p', {}, 'Jede Änderung von Claude kannst du in der App zurücknehmen. Unter «Mehr» trennst du Claude wieder.'),
     el('div', { class: 'stapel' }, el('button', { type: 'button', class: 'riesig', onclick: antworten(true) }, 'Erlauben'), el('button', { type: 'button', class: 'zweit', onclick: antworten(false) }, 'Ablehnen')), status);
   $('#ansicht h1').focus({ preventScroll: true });

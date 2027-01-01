@@ -94,7 +94,12 @@ insert into public.trainings (id, datum, titel, rueckblick) values ('00000000-00
 insert into public.training_teile (id, training_id, pos, block, minuten, uebung_id, notiz, coaching) values
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000c1', 1, 'p1', 10, 'frei', 'Notiz bleibt', 'Alt'), ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c1', 2, 'au', 5, null, '', null);
 insert into public.bewertungen (uebung_id, sterne) values ('frei', 4);
+insert into public.verein_zugang (schluessel) values ('fcf_' || repeat('a1', 32));
+select test.verboten($$insert into public.verein_zugang (person, schluessel) select id, 'fcf_' || repeat('b', 64) from auth.users where email = 'ben@test.ch'$$, 'Code für eine andere Person');
 select set_config('request.jwt.claims', '{"client_id": "claude"}', false);
+select test.gleich((select count(*) from public.verein_zugang), 1, 'Der Connector liest den eigenen Code');
+select test.verboten($$delete from public.verein_zugang$$, 'Claude löscht den Code');
+select test.verboten($$update public.verein_zugang set schluessel = 'fcf_' || repeat('c', 64)$$, 'Claude ändert den Code');
 select test.gleich((select count(*) from public.uebungen), 2, 'Claude sieht die Übungen von Cleo');
 select test.gleich((select count(*) from public.personen), 0, 'Claude sieht keine Personen');
 select test.gleich((select count(*) from storage.objects), 0, 'Claude sieht keine Skizzen');
@@ -128,7 +133,7 @@ reset role;
 create function test.sieht_nichts(was text) returns void language plpgsql as $$
 declare t text;
 begin
-  foreach t in array array['uebungen', 'quellen', 'bewertungen', 'teams', 'trainings', 'training_teile'] loop
+  foreach t in array array['uebungen', 'quellen', 'bewertungen', 'teams', 'trainings', 'training_teile', 'verein_zugang'] loop
     execute format('select test.gleich((select count(*) from public.%I), 0, %L)', t, was || ' ' || t);
   end loop;
   perform test.gleich((select count(*) from storage.objects), 0, was || ' Skizzen');
@@ -142,7 +147,7 @@ select test.sieht_nichts('Ohne Einladung:'); select test.gleich((select count(*)
 reset role;
 select test.als('niemand'); set role anon;
 select test.verboten(format('select * from public.%I', t), 'Ohne Anmeldung: ' || t)
-  from unnest(array['personen', 'einladungen', 'protokoll', 'quellen', 'uebungen', 'bewertungen', 'teams', 'trainings', 'training_teile']) t;
+  from unnest(array['personen', 'einladungen', 'protokoll', 'quellen', 'uebungen', 'bewertungen', 'teams', 'trainings', 'training_teile', 'verein_zugang']) t;
 reset role;
 
 -- Jede Tabelle hat Zugriffsregeln, die Sicherung darf alles lesen, und niemand ohne Anmeldung hat ein Recht

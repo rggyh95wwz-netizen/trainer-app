@@ -40,12 +40,14 @@ function vereinOffen(datum) {
   return vereinAm(datum).trainings.filter(s => !da.some(t => t.team_id === s.eigenes.id || !t.team_id && t.beginn?.slice(0, 5) === s.von));
 }
 const planDauer = s => { const m = z => +z.slice(0, 2) * 60 + +z.slice(3, 5); return Math.max(5, m(s.bis) - m(s.von)); };
-/* Team und Beginn aus dem Plan, wenn an diesem Tag noch etwas offen ist. */
-const vereinAngaben = (datum, s = vereinOffen(datum)[0]) => s ? { team_id: s.eigenes.id, beginn: `${s.von}:00` } : {};
+/* Team, Beginn und Anzahl Personen, wenn an diesem Tag noch etwas offen ist. */
+function vereinAngaben(datum, s = vereinOffen(datum)[0]) {
+  const n = s && kommenSicher(anmeldungFuer(s.team, datum, s.von)); return s ? { team_id: s.eigenes.id, beginn: `${s.von}:00`, ...(n ? { anzahl: n } : {}) } : {};
+}
 
 function vereinKarte(s, datum, status) {
   return el('section', { class: 'tageskarte' }, el('div', {}, el('p', { class: 'leise' }, [`${s.von} bis ${s.bis}`, s.orte.join(', '), VEREIN].filter(Boolean).join(' · ')), el('h2', { class: 'gross' }, s.eigenes.name)),
-    el('p', {}, 'Noch nicht geplant.'), darfAendern() ? el('div', { class: 'stapel' }, el('button', { type: 'button', class: 'riesig', onclick: e => anlegen(e.target, status, () => leeresTraining(datum, { ...vereinAngaben(datum, s), minuten: planDauer(s) })) }, 'Training planen'), planWege(datum)) : null);
+    el('p', {}, 'Noch nicht geplant.'), anmeldungListe(anmeldungFuer(s.team, datum, s.von)), darfAendern() ? el('div', { class: 'stapel' }, el('button', { type: 'button', class: 'riesig', onclick: e => anlegen(e.target, status, () => leeresTraining(datum, { ...vereinAngaben(datum, s), minuten: planDauer(s) })) }, 'Training planen'), planWege(datum)) : null);
 }
 const pauseText = datum => { const { pause } = vereinAm(datum); return pause ? el('p', { class: 'leise' }, `${VEREIN}: ${pause.grund || 'Pause'} bis ${datumLang(pause.bis)}.`) : null; };
 
