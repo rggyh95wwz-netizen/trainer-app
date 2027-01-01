@@ -27,7 +27,7 @@ insert into public.quellen values ('eigen', 'Eigene', false, false), ('verband',
 insert into public.uebungen (id, person, quelle, titel, skizzen, gesperrt) values
   ('frei', null, 'verband', 'Frei', '{bibliothek/frei.jpg}', false), ('zu1', null, 'verband', 'Gesperrt', '{bibliothek/zu1.jpg}', true),
   ('zu2', null, 'zu', 'Quelle gesperrt', '{bibliothek/zu2.jpg}', false), ('ohne', null, null, 'Ohne Quelle', '{}', false);
-insert into storage.objects (bucket_id, name) values ('skizzen', 'bibliothek/frei.jpg'), ('skizzen', 'bibliothek/zu1.jpg'), ('skizzen', 'bibliothek/zu2.jpg');
+insert into storage.objects (bucket_id, name) values ('skizzen', 'bibliothek/frei.jpg'), ('skizzen', 'bibliothek/zu1.jpg'), ('skizzen', 'bibliothek/zu2.jpg'), ('skizzen', 'bibliothek/var.jpg'), ('skizzen', 'bibliothek/varzu.jpg');
 insert into public.trainings (id, vorlage, fuer_alle, titel) values ('00000000-0000-0000-0000-000000000001', true, true, 'Vorlage');
 insert into public.training_teile (training_id, pos, uebung_id) values ('00000000-0000-0000-0000-000000000001', 1, 'frei');
 select test.gleich((select count(*) from public.uebungen), 4, 'Inhaberin sieht die ganze Bibliothek');
@@ -35,6 +35,9 @@ select test.verboten($$update public.uebungen set video = 'javascript:alert(1)' 
 update public.uebungen set video = 'https://video.test/1' where id = 'frei';
 select test.verboten($$update public.uebungen set video_kommentar = 'javascript:alert(1)' where id = 'frei'$$, 'Kommentar ohne https');
 update public.uebungen set video_kommentar = 'https://video.test/2' where id = 'frei';
+select test.verboten($$update public.uebungen set varianten = '{}' where id = 'frei'$$, 'Varianten sind eine Liste');
+update public.uebungen set varianten = '[{"titel": "x", "skizzen": ["bibliothek/var.jpg"]}]' where id = 'frei';
+update public.uebungen set varianten = '[{"titel": "y", "skizzen": ["bibliothek/varzu.jpg"]}]' where id = 'zu1';
 update public.uebungen set video_ab = 12, video_bis = 40, video_extern = true where id = 'frei';
 select test.verboten($$update public.uebungen set video_bis = 5 where id = 'frei'$$, 'Ausschnitt endet vor dem Anfang');
 select test.verboten($$update public.uebungen set video_ab = -1 where id = 'frei'$$, 'Ausschnitt vor dem Anfang des Videos');
@@ -47,7 +50,7 @@ reset role;
 select test.als('ben@test.ch'); set role authenticated;
 select test.gleich((select count(*) from public.uebungen), 2, 'Gesperrte Übungen und Quellen sind weg');
 select test.gleich((select count(*) from public.quellen), 2, 'Gesperrte Quelle ist weg');
-select test.gleich((select count(*) from storage.objects), 1, 'Skizzen gesperrter Übungen sind weg');
+select test.gleich((select count(*) from storage.objects), 2, 'Skizzen gesperrter Übungen sind weg, die von Varianten sichtbar');
 select test.gleich((select count(*) from public.personen), 1, 'Trainer sieht nur sich selbst');
 select test.gleich((select count(*) from public.einladungen), 0, 'Trainer sieht keine Einladungen');
 select test.gleich((select count(*) from public.protokoll), 0, 'Trainer sieht kein Protokoll');

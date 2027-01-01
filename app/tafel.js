@@ -39,7 +39,7 @@ function materialFuer(text, felder) {
 function tafelMaterial(teile, p) {
   const bedarf = new Map(); let leibchen = 0;
   for (const x of teile) {
-    const u = uebungVon(x), A = aufteilen(tafelAngabe(u), p); if (!u) continue;
+    const u = uebungImTeil(x), A = aufteilen(tafelAngabe(u), p); if (!u) continue;
     for (const [name, n] of materialFuer(u.material, A?.felder.length || 1)) { const k = name.toLowerCase(), da = bedarf.get(k); if (!da || n > da[1]) bedarf.set(k, [name, n]); }
     if (A) leibchen = Math.max(leibchen, A.felder.reduce((s, f) => s + f[1], 0));
   }
@@ -79,7 +79,7 @@ let tafelLokal = null;   // Anzahl ohne Netz oder in fremden Vorlagen: { id, p }
 function tafel(id, teilId) {
   const t = trainingVon(id), teile = t ? teileVon(id) : [];
   if (!teile.length) return zeige(kopf('Aufstellen', '#', 'Trainings'), el('p', {}, 'Dieses Training hat noch keine Teile.'));
-  const i = Math.max(0, teile.findIndex(x => x.id === teilId)), x = teile[i], u = uebungVon(x), aendern = darfAendern() && meins(t);
+  const i = Math.max(0, teile.findIndex(x => x.id === teilId)), x = teile[i], u = uebungImTeil(x), aendern = darfAendern() && meins(t);
   const p = !aendern && tafelLokal?.id === id ? tafelLokal.p : anzahlFuer(t), angabe = tafelAngabe(u), A = aufteilen(angabe, p), text = felderText(A, u?.feld);
   const neu = fokus => { tafel(id, x.id); $(fokus)?.focus({ preventScroll: true }); };
   const setze = (n, fokus) => { n = Math.min(40, Math.max(2, n)); if (aendern) aendere('trainings', t, { anzahl: n }); else tafelLokal = { id, p: n }; neu(fokus); };

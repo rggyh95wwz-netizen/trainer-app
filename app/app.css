@@ -145,6 +145,8 @@ section .wand { padding: 0; }
 .stern { background: none; color: var(--stern); width: 46px; padding: 0; margin: 0; font-size: 1.7rem; line-height: 1; }
 .wahl { background: var(--karte); color: inherit; border-color: var(--rand); margin: 4px 0; }
 .wahl[aria-pressed=true] { background: var(--akzent); color: var(--auf-akzent); border-color: transparent; }
+.chip[aria-pressed=true] { background: var(--akzent); color: var(--auf-akzent); border-color: transparent; }
+.varianten .leise { margin: 8px 0 0; }
 .schalter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 48px; }
 .schalter input { width: 24px; min-height: 24px; height: 24px; accent-color: var(--akzent); }
 .schalter span:not(.leise) { flex: 1; }

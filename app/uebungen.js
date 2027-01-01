@@ -3,7 +3,7 @@
 const TEILE = { ein: 'Einleitung', p1: 'Aufwärmen', p2: 'Aktivierung', p3: 'Explosivität', sf: 'Spielform', ue: 'Übung', spiel: 'Spiel', aus: 'Ausklang' };
 const FOKUS = { TE: 'Technik', TA: 'Taktik', PE: 'Persönlichkeit', AT: 'Athletik' };
 const SEITE = 30;
-const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '', video: '' };
+const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '', video: '', spieler: '' };
 let bib;   // siehe datenSetzen()
 let filter = { ...LEER }, gezeigt = SEITE;
 
@@ -23,7 +23,7 @@ async function alle(tabelle, spalten, ordnung) {
 
 async function datenHolen(ich) {
   const [uebungen, quellen, wertung, trainings, teile, teams] = await Promise.all([
-    alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, video_ab, video_bis, video_extern, video_kommentar, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
+    alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, video_ab, video_bis, video_extern, video_kommentar, varianten, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
     alle('quellen', 'id, name, gesperrt', 'name'),
     alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id'),
     alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick, aus_claude, vorher_id:vorher->training->>id', 'id'),
@@ -38,7 +38,7 @@ function datenSetzen(roh, ohneNetz = null) {
 }
 function suchbar(u) {
   const titel = ` ${einfach(u.titel)} `;
-  bib.such.set(u.id, { titel, text: `${titel}${einfach([u.gruppe, u.typ, u.spielphase, u.feld, TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.beschreibung, u.organisation, u.coaching, u.variationen].join(' '))} ` });
+  bib.such.set(u.id, { titel, text: `${titel}${einfach([u.gruppe, u.typ, u.spielphase, u.feld, TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.beschreibung, u.organisation, u.coaching, u.variationen, ...(u.varianten || []).map(v => v.titel)].join(' '))} ` });
 }
 const wertungMerken = (id, w) => { bib.wertung.set(id, w); bib.roh.wertung = [...bib.wertung].map(([uebung_id, x]) => ({ ...x, uebung_id })); merken(); };
 const quellenname = u => bib.quellen.get(u.quelle)?.name || (u.person ? 'Eigene Übung' : '');
@@ -53,6 +53,7 @@ function treffer() {
   for (const u of bib.uebungen) {
     if (filter.teil && u.teil !== filter.teil || filter.fokus && u.fokus !== filter.fokus || filter.quelle && u.quelle !== filter.quelle) continue;
     const v = videoArt(u); if (filter.video && (filter.video === 'mit' ? !v : filter.video === 'ohne' ? v : v !== filter.video)) continue;
+    if (filter.spieler && !spielerzahlen(u).has(filter.spieler)) continue;
     const w = wertung(u.id);
     if (filter.nur === 'eigene' && !u.person) continue;
     if (filter.nur === 'kinder' && !w.favorit_kinder || filter.nur === 'jugend' && !w.favorit_jugend || filter.nur === 'bewertet' && !w.sterne) continue;
@@ -137,13 +138,16 @@ function uebungsFeld(auswahl) {
       ...werte.map(([v, t]) => el('option', { value: v, selected: filter[name] === v }, t))));
   const gibt = spalte => new Set(bib.uebungen.map(u => u[spalte]));
   const [teile, foki, quellen] = [gibt('teil'), gibt('fokus'), gibt('quelle')];
+  const zaehler = {}; for (const u of bib.uebungen) for (const z of spielerzahlen(u)) zaehler[z] = (zaehler[z] || 0) + 1;
+  const zahlen = Object.keys(zaehler).filter(z => zaehler[z] > 2 || z === filter.spieler).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
   const leeren = el('button', { type: 'button', class: 'text', onclick: () => { filter = { ...LEER }; plaetze.delete(location.hash); setze({}); } }, 'Suche und Filter leeren');
   mehr.onclick = () => { const von = gezeigt; gezeigt += SEITE; anhaengen(von, gezeigt); ul.children[von]?.firstChild.focus({ preventScroll: true }); };
   const node = el('div', { class: 'uebungsfeld' },
     el('form', { class: 'suche', role: 'search', onsubmit: e => { e.preventDefault(); feld.blur(); } }, el('label', { for: 'suche', class: 'nurvorlesen' }, 'Suchen'), feld,
-      el('details', { class: 'filterfeld', open: ['teil', 'fokus', 'quelle', 'nur', 'video'].some(k => filter[k]) }, el('summary', {}, 'Filter'), el('div', { class: 'filter' },
+      el('details', { class: 'filterfeld', open: ['teil', 'fokus', 'quelle', 'nur', 'video', 'spieler'].some(k => filter[k]) }, el('summary', {}, 'Filter'), el('div', { class: 'filter' },
         wahl('teil', 'Teil', Object.entries(TEILE).filter(([k]) => teile.has(k))),
         wahl('fokus', 'Fokus', Object.entries(FOKUS).filter(([k]) => foki.has(k))),
+        wahl('spieler', 'Spielerzahl', zahlen.map(z => [z, z])),
         wahl('quelle', 'Quelle', [...bib.quellen.values()].filter(q => quellen.has(q.id)).map(q => [q.id, q.name])),
         wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst'], ['eigene', 'Eigene Übungen']]),
         wahl('video', 'Video', [['mit', 'Mit Video'], ['clip', 'Kurzer Clip, auch ohne Netz'], ['app', 'Läuft in der App'], ['link', 'Nur auf YouTube'], ['ohne', 'Ohne Video']])))),
@@ -166,12 +170,18 @@ const absatz = (titel, text) => {
 function uebungZeigen(id, auswahl) {
   const u = bib.nachId.get(id), zurueck = [auswahl?.zurueck || '#uebungen', auswahl?.name || 'Übungen'];
   if (!u) return zeige(kopf('Übung', ...zurueck), el('p', {}, 'Diese Übung gibt es nicht oder sie ist gesperrt.'));
-  const bilder = u.skizzen.map((p, i) => skizze(p, bildName(u.skizzen, i, u.titel)));
+  let v = varianteVon(u, auswahl?.titel) || ersteVariante(u, auswahl?.personen);
+  const skizzen = (w = mitVariante(u, v)) => w.skizzen.map((p, i) => skizze(p, bildName(w.skizzen, i, w.titel)));
+  const wandel = el('div');   // Was von der Variante abhängt
+  const malen = () => {
+    const w = mitVariante(u, v), bilder = skizzen(w);
+    wandel.replaceChildren(...[variantenFeld(u, v, neu => { v = neu; malen(); }), bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(w, false), videoZeigt(u, v), absatz('Feldgrösse', v.feld)].filter(Boolean)); skizzenZeigen(bilder);
+  };
+  const bilder = v ? [] : skizzen(u); if (v) malen();
   zeige(kopf(u.titel, ...zurueck),
-    auswahl?.nehmen ? el('button', { type: 'button', class: 'riesig', onclick: auswahl.nehmen }, 'Diese Übung nehmen') : null,
+    auswahl?.nehmen ? el('button', { type: 'button', class: 'riesig', onclick: () => auswahl.nehmen(v?.titel) }, 'Diese Übung nehmen') : null,
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')),
-    bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null,
-    videoFeld(u, !auswahl && darfUebung(u)),
+    ...(v ? [wandel] : [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u, !auswahl && darfUebung(u))]),
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
     absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen), kommentarFeld(u),
     auswahl ? null : wertungsfeld(u), auswahl ? null : aendernFeld(u), auswahl ? null : sperrfeld(u));
