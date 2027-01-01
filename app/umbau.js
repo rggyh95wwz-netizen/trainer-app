@@ -176,6 +176,12 @@ function platzBild(plan, ph, schritt, titel) {
     const [a, b] = pos(c, B.D, x1, y1), [e, f] = pos(c, B.D, x2, y2);
     if (art === 'l') dazu(bild, 'path', { d: `M${a} ${b}L${e} ${f}`, class: 'strich' }); else if (art === 'c') dazu(bild, 'ellipse', { cx: (a + e) / 2, cy: (b + f) / 2, rx: (e - a) / 2, ry: (f - b) / 2, class: 'rasenfeld' }); else dazu(bild, 'rect', { x: a, y: b, width: e - a, height: f - b, class: art === 'z' ? 'rasenfeld zone' : 'rasenfeld' });
   }
+  /* Feldgrösse klein an den Rand, jede nur einmal. */
+  const masse = new Set();
+  if (schritt !== 'aufbau') for (const B of ph.bloecke) for (const f of B.felder) for (const [art, x1, y1, x2, y2] of B.D.e) if (art === 'f') {
+    const [x0, y0] = pos(f, B.D, x1, y1), [xe, ye] = pos(f, B.D, x2, y2), c = { x: x0, y: y0, w: xe - x0, h: ye - y0 }, b = `${Math.round(c.w)} m`, h = `${Math.round(c.h)} m`, g = 1.25 * k; if (masse.has(b + h)) continue; masse.add(b + h);
+    for (const [t, x, y, dreh] of [[b, c.x + c.w * .3, c.y + c.h - .5 * k, 0], [h, c.x + c.w - .5 * k, c.y + c.h * .3, -90]]) { const e = form('text', { transform: `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${dreh})`, 'font-size': String(g), 'text-anchor': 'middle', class: 'mass' }); e.textContent = t; bild.append(e); }
+  }
   /* Was weiter unten steht, liegt vorne. */
   const stapel = [], ding = (d, matt) => stapel.push([d.y - ('gmtd'.includes(d.art) ? .6 : 0), zeichenAn(d.x, d.y, d.art === 'k' ? pyloneZeichen(d.f) : d.art === 't' ? tellerZeichen(d.f) : d.art === 'd' ? gummiZeichen(d.f) : d.art === 'h' ? hohePylone() : d.art === 'r' ? ringZeichen(d.f) : torZeichen(d.art === 'g', d.s), { k: d.art === 't' ? k * .78 : 'kdh'.includes(d.art) ? k : 1, matt })]);
   const umbau = schritt === 'umbau', frisch = new Set([...(ph?.neu || []), ...(ph?.zieh || []).map(z => z.nach)]);

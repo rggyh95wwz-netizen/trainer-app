@@ -298,6 +298,7 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .umbaukarte ul { margin: 8px 0 0; padding-left: 20px; }
 .umbaubild { display: block; width: 100%; height: auto; max-height: 62vh; background: #92C640; stroke: none; }
 .umbaubild text { fill: #fff; font-weight: 600; }
+.umbaubild .mass { fill: #21480F; }
 .umbaubild .linien { fill: none; stroke: #fff; stroke-width: .26; opacity: .55; }
 .umbaubild .neuner { stroke: #1F5FBF; stroke-width: .4; }
 .umbaubild .rasenfeld { fill: #fff; fill-opacity: .18; stroke: #fff; stroke-width: .28; }
