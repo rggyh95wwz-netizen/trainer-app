@@ -468,13 +468,13 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('group', { name: /Rondo/ }).getByRole('button', { name: '5 Sterne' }).click(); await s.getByText('Gespeichert.').waitFor(); assert.equal(anfragen.filter(a => a[0].endsWith('/bewertungen') && a[2] === 'POST').at(-1)[1].sterne, 5);
     await s.getByLabel('Rückblick, nur für dich').fill('Mehr Bälle'); await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); await bild(s, 'rueckblick'); assert.equal(db.trainings[0].rueckblick, 'Mehr Bälle');
   });
-  const fuerUmbau = plan(), ecken = [['f', 0, 0, 20, 15], ['k', 0, 0, 'e'], ['k', 20, 0, 'e'], ['k', 0, 15, 'e'], ['k', 20, 15, 'e']];
+  const fuerUmbau = plan(), ecken = [['f', 0, 0, 20, 15], ['k', 0, 0, 'e'], ['k', 20, 0, 'e'], ['k', 0, 15, 'e'], ['k', 20, 15, 'e'], ['l', 10, 0, 10, 15], ['k', 10, 0, 'e'], ['k', 10, 15, 'e'], ['h', 15, 5]];
   Object.assign(fuerUmbau.uebungen.find(u => u.id === 'a'), { aufbau: { b: 20, h: 15, p: 4, e: [...ecken, ['m', 0, 7, 'l'], ['m', 20, 7, 'r'], ['p', 5, 5, 'r', 1]] } }); Object.assign(fuerUmbau.uebungen.find(u => u.id === 'c'), { aufbau: { b: 30, h: 20, p: 8, e: [['k', 10, 5, ''], ['k', 20, 5, 'y'], ['g', 30, 10, 'r']] } });
   Object.assign(fuerUmbau.trainings[0], { anzahl: 16, platz: null }); Object.assign(fuerUmbau.training_teile.find(x => x.id === 'p3'), { block: 'h2', minuten: 20 });
   await lauf('Umbau planen', fuerUmbau, async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Umbau' }).click(); await s.getByRole('heading', { name: 'Vor dem Training aufbauen' }).waitFor(); await bild(s, 'umbau', true);
-    await s.getByText('Teller').first().waitFor(); await s.getByRole('button', { name: 'Ganzer Platz' }).click(); await s.getByText('Kein Umbau nötig.').waitFor();
-    await s.locator('.umbauliste button').nth(2).click(); await s.getByText('Pylonentore statt Minitore').waitFor(); await s.getByText('4 Felder, 20 × 15 m, je 4 Personen').waitFor();
+    await s.getByText('Gummiteller').first().waitFor(); await s.getByText('gelbe Pylonen').first().waitFor(); await s.getByText('hohe Pylonen').first().waitFor(); await s.getByRole('button', { name: 'Ganzer Platz' }).click(); await s.getByText('Kein Umbau nötig.').waitFor();
+    await s.locator('.umbauliste button').nth(2).click(); await s.getByText('Pylonentore statt Minitore').waitFor(); await s.getByText('4 Felder, 20 × 15 m, je 4 Personen').waitFor(); assert.deepEqual(await s.locator('.umbaubild .mass').allTextContents().then(l => l.sort()), ['15 m', '20 m']);
     await s.locator('.umbauliste button').nth(3).click(); await s.getByText('8 Personen').waitFor(); await s.getByRole('button', { name: '2 Trainer' }).click(); assert.equal(await s.getByText('Zweite Gruppe').count(), 0, 'geht auf');
     assert.match(await s.evaluate(() => { trainingVon('t1').anzahl = 13; const q = umbauPlan('t1').phasen.find(x => x.x.id === 'p3').bloecke; trainingVon('t1').anzahl = 16; return q.map(x => `${x.D.p}${x.zweite ? ' zweite' : ''}`).join(); }), /^8,5 zweite$/);
     await s.getByRole('button', { name: 'Zwei Gruppen' }).click(); await s.locator('.umbauliste button').nth(2).click(); await s.getByText('wechseln sie.').waitFor(); await bild(s, 'umbau-gruppen', true);

@@ -60,9 +60,11 @@ function platzieren(w, h, n, platz, belegt, torLinks) {
   for (const o of liste) { if (felder.length >= n) break; if (![...belegt, ...felder].some(c => o.x < c.x + c.w + 3.9 && c.x < o.x + w + 3.9 && o.y < c.y + c.h + 3.9 && c.y < o.y + h + 3.9)) felder.push({ x: o.x, y: o.y, w, h }); }
   return felder;
 }
-const ARTNAME = { k: ['Pylone', 'Pylonen'], t: ['Teller', 'Teller'], m: ['Minitor', 'Minitore'], g: ['5er-Tor', '5er-Tore'], r: ['Ring', 'Ringe'] }, FARBNAME = { r: 'rote', y: 'gelbe', w: 'weisse' };
-/* Pylonen gibt es rot und gelb, flache Teller weiss und rot. Teller dort, wo sie den Ball nicht ablenken sollen: Ecken, Linien, Zonen. Ohne zweites Zeichen ist die Farbe egal. */
-const stueckFuer = (f, alle) => ({ e: ['t', 'w', true], z: ['t', 'r'], '': ['k', 'r', true], r: ['k', 'r'], y: ['k', 'y'], o: alle.has('r') ? ['t', 'r'] : ['k', 'r'], w: ['t', 'w'], b: alle.has('w') ? ['t', 'r'] : ['t', 'w'], p: ['t', 'r'] }[f] || ['k', 'r', true]);
+const ARTNAME = { k: ['Pylone', 'Pylonen'], t: ['Teller', 'Teller'], d: ['Gummiteller', 'Gummiteller'], h: ['hohe Pylone', 'hohe Pylonen'], m: ['Minitor', 'Minitore'], g: ['5er-Tor', '5er-Tore'], r: ['Ring', 'Ringe'] }, FARBNAME = { r: 'rote', y: 'gelbe', w: 'weisse' };
+/* Pylonen gibt es rot und gelb, flache Teller weiss und rot. Ecken von Feldern und Zonen sind immer Pylonen. An Linien im Feld liegen flache Gummiteller, die den Ball nicht stören. Teller mit Loch gibt es, wo eine Übung mehr als zwei Farben braucht. Hohe Pylonen («h») nur, wo man sie umschiessen soll. */
+const eckeVon = (A, x, y) => ['f', 'z'].find(art => A.e.some(d => d[0] === art && [d[1], d[3]].some(v => Math.abs(v - x) < .8) && [d[2], d[4]].some(v => Math.abs(v - y) < .8)));
+const ECKE = { f: ['k', 'y', true], z: ['k', 'r', true] };
+const stueckFuer = (f, alle) => ({ e: ['d', 'w', true], z: ['k', 'r', true], '': ['k', 'r', true], r: ['k', 'r'], y: ['k', 'y'], o: alle.has('r') ? ['t', 'r'] : ['k', 'r'], w: ['t', 'w'], b: alle.has('w') ? ['t', 'r'] : ['t', 'w'], p: ['t', 'r'] }[f] || ['k', 'r', true]);
 const passt = (steht, soll) => steht.art === soll.art && (soll.egal || steht.f === soll.f);
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const umbauSekunden = ({ neu, weg, zieh }) => { const s = (l, k, m, g) => l.reduce((a, d) => a + (d.art === 'g' ? g : d.art === 'm' ? m : k), 0), x = s(neu, 3, 15, 20) + s(weg, 2, 5, 10) + s(zieh, 3, 10, 15); return x ? x + 20 : 0; };
@@ -70,7 +72,7 @@ const umbauSekunden = ({ neu, weg, zieh }) => { const s = (l, k, m, g) => l.redu
 /* Was eine Übung auf diesen Feldern braucht. Zu wenig Tore: Pylonentore. */
 function bedarf(A, felder, platz, frei) {
   const dinge = [], farben = new Set(A.e.filter(d => d[0] === 'k').map(d => d[3])); let ersetzt = '';
-  for (const c of felder) for (const [art, x, y, f] of A.e) if ('kgmr'.includes(art)) { const [a, farbe, egal] = art === 'k' ? stueckFuer(f, farben) : [art, art === 'r' ? f : '', true]; dinge.push({ art: a, f: farbe, egal, linie: f === 'e', s: f, x: c.x + x * c.w / (A.b || 1), y: c.y + y * c.h / (A.h || 1) }); }
+  for (const c of felder) for (const [art, x, y, f] of A.e) if ('kgmrh'.includes(art)) { const ecke = art === 'k' && eckeVon(A, x, y), [a, farbe, egal] = art !== 'k' ? [art, art === 'r' ? f : art === 'h' ? 'r' : '', true] : !ecke ? stueckFuer(f, farben) : 'ry'.includes(f || '-') ? ['k', f] : ECKE[ecke]; dinge.push({ art: a, f: farbe, egal, linie: f === 'e' && !ecke, s: f, x: c.x + x * c.w / (A.b || 1), y: c.y + y * c.h / (A.h || 1) }); }
   for (const [art, name] of [['g', 'Tore'], ['m', 'Minitore']]) {
     let n = dinge.filter(d => d.art === art).length; if (n <= frei[art]) { frei[art] -= n; continue; }
     ersetzt = ersetzt ? 'Tore und Minitore' : name;
@@ -79,7 +81,7 @@ function bedarf(A, felder, platz, frei) {
       const weit = art === 'g' ? 2.5 : 1, hoch = 'lr'.includes(d.s); dinge.splice(dinge.indexOf(d), 1, ...[-weit, weit].map(v => ({ art: 'k', f: 'r', egal: true, x: d.x + (hoch ? 0 : v), y: d.y + (hoch ? v : 0) })));
     }
   }
-  /* Wo sich zwei Linien des Platzes kreuzen, braucht es keinen Teller. */
+  /* Wo sich zwei Linien des Platzes kreuzen, braucht es keinen Gummiteller. */
   const ecke = d => d.linie && aufLinie(SENKRECHT, d.x, d.y, d.y) && aufLinie(WAAGRECHT, d.y, d.x, d.x);
   for (const d of dinge) if (d.art === 'g' && d.x < 1 && Math.abs(d.y - 34) < 1.5) { d.x = 0; d.y = 34; }
   return { dinge: dinge.filter(d => !ecke(d)), ersetzt };
@@ -88,7 +90,7 @@ function bedarf(A, felder, platz, frei) {
 function vergleiche(steht, soll, felder, platz) {
   const rest = new Set(steht), bleibt = [], offen = [], neu = [], zieh = [], weg = [];
   const naechstes = (d, weit, auch = () => true) => { let q = null; for (const s of rest) if (passt(s, d) && auch(s) && abstand(s, d) <= weit && (!q || abstand(s, d) < abstand(q, d))) q = s; return q; };
-  for (const d of [...soll].sort((a, b) => !!a.egal - !!b.egal)) { const s = naechstes(d, 'kt'.includes(d.art) ? 2.2 : 3); if (s) { rest.delete(s); bleibt.push(s); } else offen.push(d); }
+  for (const d of [...soll].sort((a, b) => !!a.egal - !!b.egal)) { const s = naechstes(d, 'ktdh'.includes(d.art) ? 2.2 : 3); if (s) { rest.delete(s); bleibt.push(s); } else offen.push(d); }
   const stoert = s => felder.some(c => inFeld(c, s.x, s.y)), zahl = { g: platz.tore, m: platz.mini };
   for (const d of offen) {
     const knapp = d.art in zahl && steht.filter(s => s.art === d.art).length + neu.filter(s => s.art === d.art).length >= zahl[d.art], s = naechstes(d, 'gm'.includes(d.art) ? 999 : 10, knapp ? undefined : stoert);
@@ -152,7 +154,7 @@ function planRechnen(id, ersatz = new Map(), raster = null, gruppen = false) {
     if (i && (!genug || phasen.slice(0, i).some(q => q.felder.some(c => inFeld(c, d.x, d.y, -.3) && !(q === ph))))) return true;
     for (const q of phasen.slice(0, i)) if (!q.steht.includes(d)) q.steht = [...q.steht, d]; vorher.push(d); return false; }); });
   let ab = 0; for (const ph of phasen) { ph.umbau = Math.ceil(umbauSekunden(ph) / 60 - .25) || (umbauSekunden(ph) ? 1 : 0); ph.ab = ab += ph.umbau; ab += ph.minuten; }
-  const material = new Map(); for (const ph of phasen) { const n = new Map(); for (const d of ph.steht) { const k = d.art + ('kt'.includes(d.art) ? d.f : ''); n.set(k, (n.get(k) || 0) + 1); } n.forEach((z, k) => material.set(k, Math.max(z, material.get(k) || 0))); }
+  const material = new Map(); for (const ph of phasen) { const n = new Map(); for (const d of ph.steht) { const k = d.art + ('ktd'.includes(d.art) ? d.f : ''); n.set(k, (n.get(k) || 0) + 1); } n.forEach((z, k) => material.set(k, Math.max(z, material.get(k) || 0))); }
   return { t, p, platz, phasen, vorher, note: phasen.reduce((s, q) => s + umbauSekunden(q), 0) + vorher.length * .4 + abweichung * 30, aufbau: Math.max(1, Math.round(vorher.reduce((s, d) => s + ({ g: 40, m: 30 }[d.art] || 8), 0) / 60)), umbau: phasen.reduce((s, q) => s + q.umbau, 0), mal: phasen.filter(q => q.umbau).length, dauer: ab,
     material: [...material].map(([k, n]) => `${n} ${k[1] ? `${n === 1 ? FARBNAME[k[1]].replace(/e$/, k[0] === 'k' ? 'e' : 'er') : FARBNAME[k[1]]} ` : ''}${ARTNAME[k[0]][n === 1 ? 0 : 1]}`) };
 }
@@ -164,10 +166,9 @@ function wenigerUmbau(id, plan) {
   return best;
 }
 
-const TEAMFARBE = { r: '#C81E2B', b: '#2563EB', y: '#FFD400', w: '#fff', o: '#FF8A1F', g: '#0B7A3B', t: '#FFD400' }, HUTFARBE = { r: '#E5342B', y: '#FFE03A', w: '#fff', b: '#2F6FE0', o: '#FF8A1F' };
+const TEAMFARBE = { r: '#C81E2B', b: '#2563EB', y: '#FFD400', w: '#fff', o: '#FF8A1F', g: '#0B7A3B', t: '#FFD400' };
 function platzBild(plan, ph, schritt, titel) {
   const [, W, H] = PLATZ[plan.platz.teil], k = W > 60 ? 1.35 : 1, bild = form('svg', { viewBox: `-3.5 -3 ${W + 5.5} ${H + 5}`, class: 'umbaubild', role: 'img', 'aria-label': titel }), dazu = (ziel, ...e) => ziel.append(form(...e));
-  for (let x = -6; x < W + 4; x += 12) dazu(bild, 'rect', { x, y: -6, width: 6, height: H + 10, class: 'streifen' });
   const seite = 'M0 13.85h16.5v40.3H0M0 24.85h5.5v18.3H0M16.5 26.7a9.15 9.15 0 0 1 0 14.6M0 30.35h-2.2v7.3H0', linien = form('g', { class: 'linien' });
   dazu(linien, 'path', { d: 'M16.5 9h71v50h-71z', class: 'neuner' }); dazu(linien, 'path', { d: 'M0 0h104v68H0zM52 0v68M42.85 34a9.15 9.15 0 1 0 18.3 0a9.15 9.15 0 1 0-18.3 0' }); dazu(linien, 'path', { d: seite }); dazu(linien, 'path', { d: seite, transform: 'translate(104 0) scale(-1 1)' }); bild.append(linien);
   const pos = (c, D, x, y) => [c.x + x * c.w / (D.b || 1), c.y + y * c.h / (D.h || 1)];
@@ -175,14 +176,19 @@ function platzBild(plan, ph, schritt, titel) {
     const [a, b] = pos(c, B.D, x1, y1), [e, f] = pos(c, B.D, x2, y2);
     if (art === 'l') dazu(bild, 'path', { d: `M${a} ${b}L${e} ${f}`, class: 'strich' }); else if (art === 'c') dazu(bild, 'ellipse', { cx: (a + e) / 2, cy: (b + f) / 2, rx: (e - a) / 2, ry: (f - b) / 2, class: 'rasenfeld' }); else dazu(bild, 'rect', { x: a, y: b, width: e - a, height: f - b, class: art === 'z' ? 'rasenfeld zone' : 'rasenfeld' });
   }
-  const ding = (d, matt) => { const g = form('g', { transform: `translate(${d.x.toFixed(2)} ${d.y.toFixed(2)})`, class: matt ? 'matt' : '' });
-    if (d.art === 'k') dazu(g, 'path', { d: 'M0-.95L.95.75H-.95z', transform: `scale(${k})`, fill: HUTFARBE[d.f], class: 'hut' }); else if (d.art === 't') { dazu(g, 'ellipse', { rx: k, ry: .62 * k, fill: HUTFARBE[d.f], class: 'hut' }); dazu(g, 'ellipse', { rx: .35 * k, ry: .2 * k, fill: '#14201A' }); } else if (d.art === 'r') dazu(g, 'circle', { r: 1, fill: 'none', stroke: HUTFARBE[d.f] || '#FFE03A', 'stroke-width': .35 });
-    else { const l = d.art === 'g' ? 5 : 2.2, tief = d.art === 'g' ? 1.8 : 1.2, hoch = 'lr'.includes(d.s), um = { l: [-tief, 0], r: [0, 0], o: [0, -tief], u: [0, 0] }[d.s] || [0, 0]; dazu(g, 'rect', { x: hoch ? um[0] : -l / 2, y: hoch ? -l / 2 : um[1], width: hoch ? tief : l, height: hoch ? l : tief, class: 'umbautor' }); }
-    bild.append(g); };
+  /* Feldgrösse klein an den Rand, jede nur einmal. */
+  const masse = new Set();
+  if (schritt !== 'aufbau') for (const B of ph.bloecke) for (const f of B.felder) for (const [art, x1, y1, x2, y2] of B.D.e) if (art === 'f') {
+    const [x0, y0] = pos(f, B.D, x1, y1), [xe, ye] = pos(f, B.D, x2, y2), c = { x: x0, y: y0, w: xe - x0, h: ye - y0 }, b = `${Math.round(c.w)} m`, h = `${Math.round(c.h)} m`, g = 1.25 * k; if (masse.has(b + h)) continue; masse.add(b + h);
+    for (const [t, x, y, dreh] of [[b, c.x + c.w * .3, c.y + c.h - .5 * k, 0], [h, c.x + c.w - .5 * k, c.y + c.h * .3, -90]]) { const e = form('text', { transform: `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${dreh})`, 'font-size': String(g), 'text-anchor': 'middle', class: 'mass' }); e.textContent = t; bild.append(e); }
+  }
+  /* Was weiter unten steht, liegt vorne. */
+  const stapel = [], ding = (d, matt) => stapel.push([d.y - ('gmtd'.includes(d.art) ? .6 : 0), zeichenAn(d.x, d.y, d.art === 'k' ? pyloneZeichen(d.f) : d.art === 't' ? tellerZeichen(d.f) : d.art === 'd' ? gummiZeichen(d.f) : d.art === 'h' ? hohePylone() : d.art === 'r' ? ringZeichen(d.f) : torZeichen(d.art === 'g', d.s), { k: d.art === 't' ? k * .78 : 'kdh'.includes(d.art) ? k : 1, matt })]);
   const umbau = schritt === 'umbau', frisch = new Set([...(ph?.neu || []), ...(ph?.zieh || []).map(z => z.nach)]);
   if (umbau) { for (const d of ph.weg) { ding(d, true); dazu(bild, 'path', { d: `M${d.x - 1.2} ${d.y - 1.2}l2.4 2.4m0-2.4l-2.4 2.4`, class: 'kreuz' }); } for (const z of ph.zieh) { dazu(bild, 'path', { d: `M${z.von.x} ${z.von.y}L${z.nach.x} ${z.nach.y}`, class: 'weg' }); dazu(bild, 'circle', { cx: z.von.x, cy: z.von.y, r: .7, class: 'weg' }); } }
   for (const d of schritt === 'aufbau' ? plan.vorher : ph.steht) ding(d, umbau ? !frisch.has(d) : schritt !== 'aufbau' && ph.bloecke.length && !ph.braucht.has(d) && !plan.vorher.includes(d) || schritt === 'teil' && ph.bloecke.length && !ph.braucht.has(d));
-  if (schritt === 'teil') for (const B of ph.bloecke) for (const c of B.felder) for (const [art, x, y, f, ball] of B.D.e) if (art === 'p') { const [a, b] = pos(c, B.D, x, y); dazu(bild, 'circle', { cx: a, cy: b, r: .95 * k, fill: TEAMFARBE[f] || '#fff', class: 'hut' }); if (ball) dazu(bild, 'circle', { cx: a + 1.1 * k, cy: b + .8 * k, r: .5 * k, fill: '#fff', class: 'hut' }); }
+  if (schritt === 'teil') for (const B of ph.bloecke) for (const c of B.felder) for (const [art, x, y, f, ball] of B.D.e) if (art === 'p') { const [a, b] = pos(c, B.D, x, y); stapel.push([b + .9, zeichenAn(a, b, kindZeichen(TEAMFARBE[f] || '#fff'), { k: .9 * k })]); if (ball) stapel.push([b + 1, zeichenAn(a + 1.2 * k, b + .8 * k, ballZeichen(), { k })]); }
+  bild.append(...stapel.sort((a, b) => a[0] - b[0]).map(q => q[1]), ...bild.querySelectorAll('.kreuz'));
   return bild;
 }
 const zaehlen = l => ['g', 'm', 'k', 't', 'r'].map(a => [a, l.filter(d => d.art === a).length]).filter(([, n]) => n).map(([a, n]) => `${n} ${ARTNAME[a][n === 1 ? 0 : 1]}`).join(', ');

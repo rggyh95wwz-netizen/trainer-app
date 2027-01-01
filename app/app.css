@@ -296,17 +296,15 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .umbaukarte { background: var(--karte); border-radius: 18px; overflow: hidden; scroll-margin-top: 8px; }
 .umbaukarte > div { padding: 12px 16px; }
 .umbaukarte ul { margin: 8px 0 0; padding-left: 20px; }
-.umbaubild { display: block; width: 100%; height: auto; max-height: 62vh; background: #2F7A3F; stroke: none; }
-.umbaubild .streifen { fill: #37874A; }
+.umbaubild { display: block; width: 100%; height: auto; max-height: 62vh; background: #92C640; stroke: none; }
 .umbaubild text { fill: #fff; font-weight: 600; }
-.umbaubild .linien { fill: none; stroke: #fff; stroke-width: .3; opacity: .5; }
-.umbaubild .neuner { stroke: #8CC4FF; stroke-width: .45; }
-.umbaubild .rasenfeld { fill: #fff; fill-opacity: .12; stroke: #fff; stroke-width: .25; }
-.umbaubild .zone { stroke-dasharray: .8 .6; }
+.umbaubild .mass { fill: #21480F; }
+.umbaubild .linien { fill: none; stroke: #fff; stroke-width: .26; opacity: .55; }
+.umbaubild .neuner { stroke: #1F5FBF; stroke-width: .4; }
+.umbaubild .rasenfeld { fill: #fff; fill-opacity: .18; stroke: #fff; stroke-width: .28; }
+.umbaubild .zone { fill-opacity: .32; }
 .umbaubild .strich { stroke: #fff; stroke-width: .25; stroke-dasharray: .9 .6; }
-.umbaubild .hut { stroke: #14201A; stroke-width: .18; }
-.umbaubild .umbautor { fill: #fff; fill-opacity: .45; stroke: #fff; stroke-width: .35; }
-.umbaubild .matt { opacity: .4; }
+.umbaubild .matt { opacity: .3; }
 .umbaubild .weg { stroke: #fff; stroke-width: .22; stroke-dasharray: .7 .5; }
 .umbaubild .kreuz { stroke: #fff; stroke-width: .4; }
 .umbauliste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
