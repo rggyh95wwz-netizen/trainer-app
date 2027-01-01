@@ -122,6 +122,13 @@ option { color: #111; background: #fff; }
 .skizzen { display: grid; gap: 10px; margin: 12px 0; }
 .skizzen img { width: 100%; height: auto; min-height: 60px; border-radius: 16px; background: #fff; }
 
+.video { margin: 12px 0; }
+.videostart { width: 100%; margin: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+.videostart .leise { margin-left: auto; font-weight: 400; }
+.player { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border: 0; border-radius: 16px; background: #000; }
+.videozeile { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.videozeile a { color: inherit; min-height: 44px; display: flex; align-items: center; }
+
 section { margin: 18px 0; }
 section ul { margin: 0; padding-left: 1.2rem; }
 section li { margin: 4px 0; }
@@ -262,7 +269,7 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 }
 @media print {
   :root, :root[data-thema=dunkel] { --bg: #fff; --fg: #000; --karte: #fff; --leise: #444; color-scheme: light; font-size: 12px; }
-  #testband, #leiste, footer, button, .knopf, .zurueck, .drin .kasten, .kopf .rund { display: none !important; }
+  #testband, #leiste, footer, button, .video, .knopf, .zurueck, .drin .kasten, .kopf .rund { display: none !important; }
   .teile details { border-top: 1px solid #999; border-radius: 0; padding: 0; break-inside: avoid; }
   .skizzen { grid-template-columns: 1fr 1fr; } .skizzen img { max-height: 7cm; object-fit: contain; }
 }
