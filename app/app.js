@@ -99,7 +99,7 @@ async function start(sitzung) {
     if (nr !== lauf || offen.size || laeuft) return;
     const erst = !bib || bib.ohneNetz; geladen = Date.now();
     datenSetzen(roh); merken();
-    if (erst || !/^#(planen|mehr|einpacken|rueckblick)/.test(location.hash)) seite();
+    if (erst || !/^#(planen|erfassen|mehr|einpacken|rueckblick)/.test(location.hash)) seite();
   } catch (e) {
     if (nr !== lauf || await ausSpeicher()) return;
     zeige(el('h1', {}, 'Trainer-App'), meldung(fehlertext(e)), el('button', { type: 'button', onclick: () => start(sitzung) }, 'Nochmals versuchen'));
@@ -107,7 +107,7 @@ async function start(sitzung) {
 }
 /* Zurück in der App oder wieder am Netz: neu laden, was anderswo geändert wurde. Nicht mitten im Bearbeiten. */
 function auffrischen(sofort) {
-  if (!sitzungJetzt || offen.size || laeuft || document.visibilityState !== 'visible' || /^#planen/.test(location.hash) && !bib?.ohneNetz) return;
+  if (!sitzungJetzt || offen.size || laeuft || document.visibilityState !== 'visible' || /^#(planen|erfassen)/.test(location.hash) && !bib?.ohneNetz) return;
   if (sofort || bib?.ohneNetz || Date.now() - geladen > 6e5) { start(sitzungJetzt); navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); }
 }
 document.addEventListener('visibilitychange', () => auffrischen());
@@ -129,7 +129,7 @@ function leiste(ort) {
 
 const breit = matchMedia('(min-width: 64rem)');
 breit.addEventListener('change', () => { if (bib && /^#(planen|platz)/.test(location.hash)) seite(); });
-const SEITEN = { uebungen: () => listeZeigen(), uebung: a => uebungZeigen(a), mehr: () => mehrZeigen(), neu: () => neuZeigen(), alle: () => trainingsListe(), vorlagen: () => vorlagenListe(), training: a => trainingZeigen(a),
+const SEITEN = { uebungen: () => listeZeigen(), uebung: a => uebungZeigen(a), mehr: () => mehrZeigen(), erfassen: a => erfassen(a), neu: () => neuZeigen(), alle: () => trainingsListe(), vorlagen: () => vorlagenListe(), training: a => trainingZeigen(a),
   platz: a => platz(a), einpacken: a => einpacken(a), rueckblick: a => rueckblick(a), planen: (a, b, c) => planenOderWaehlen(a, b, c) };
 const plaetze = new Map();   // Stelle, an der man in einer Liste war
 function seite() {
@@ -150,7 +150,7 @@ if ('serviceWorker' in navigator) {
   const hatte = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
   /* Neue Version: sofort übernehmen, aber nie mitten im Planen oder auf dem Platz. */
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (/^#(planen|platz|mehr)/.test(location.hash) || offen.size) neueVersion = true; else location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (/^#(planen|erfassen|platz|mehr)/.test(location.hash) || offen.size) neueVersion = true; else location.reload(); });
 }
 
 let zuletzt;

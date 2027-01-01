@@ -34,10 +34,11 @@ async function datenHolen(ich) {
 /* roh ist der Stand, den offline.js auf dem Gerät ablegt. Der Rest sind Wege, schnell darin zu suchen. */
 function datenSetzen(roh, ohneNetz = null) {
   bib = { roh, ich: roh.ich, uebungen: roh.uebungen, ohneNetz, nachId: new Map(roh.uebungen.map(u => [u.id, u])), quellen: new Map(roh.quellen.map(q => [q.id, q])), wertung: new Map(roh.wertung.map(w => [w.uebung_id, w])), such: new Map() };
-  for (const u of bib.uebungen) {
-    const titel = ` ${einfach(u.titel)} `;
-    bib.such.set(u.id, { titel, text: `${titel}${einfach([u.gruppe, u.typ, u.spielphase, u.feld, TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.beschreibung, u.organisation, u.coaching, u.variationen].join(' '))} ` });
-  }
+  bib.uebungen.forEach(suchbar);
+}
+function suchbar(u) {
+  const titel = ` ${einfach(u.titel)} `;
+  bib.such.set(u.id, { titel, text: `${titel}${einfach([u.gruppe, u.typ, u.spielphase, u.feld, TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.beschreibung, u.organisation, u.coaching, u.variationen].join(' '))} ` });
 }
 const wertungMerken = (id, w) => { bib.wertung.set(id, w); bib.roh.wertung = [...bib.wertung].map(([uebung_id, x]) => ({ ...x, uebung_id })); merken(); };
 const quellenname = u => bib.quellen.get(u.quelle)?.name || (u.person ? 'Eigene Übung' : '');
@@ -52,6 +53,7 @@ function treffer() {
   for (const u of bib.uebungen) {
     if (filter.teil && u.teil !== filter.teil || filter.fokus && u.fokus !== filter.fokus || filter.quelle && u.quelle !== filter.quelle) continue;
     const w = wertung(u.id);
+    if (filter.nur === 'eigene' && !u.person) continue;
     if (filter.nur === 'kinder' && !w.favorit_kinder || filter.nur === 'jugend' && !w.favorit_jugend || filter.nur === 'bewertet' && !w.sterne) continue;
     const p = punkte(bib.such.get(u.id));
     if (p) liste.push({ u, p, s: filter.nur === 'bewertet' ? w.sterne : 0 });
@@ -135,7 +137,7 @@ function uebungsFeld(auswahl) {
         wahl('teil', 'Teil', Object.entries(TEILE).filter(([k]) => teile.has(k))),
         wahl('fokus', 'Fokus', Object.entries(FOKUS).filter(([k]) => foki.has(k))),
         wahl('quelle', 'Quelle', [...bib.quellen.values()].filter(q => quellen.has(q.id)).map(q => [q.id, q.name])),
-        wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst']])))),
+        wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst'], ['eigene', 'Eigene Übungen']])))),
     el('div', { class: 'zeile' }, anzahl, leeren), wand, ul, mehr);
   suchen();
   return { node, setze };
@@ -143,8 +145,8 @@ function uebungsFeld(auswahl) {
 function listeZeigen(auswahl) {
   const oben = auswahl ? kopf('Übung wählen', auswahl.zurueck, 'Training') : kopf('Übungen');
   if (!bib.uebungen.length) return zeige(oben, el('p', {}, 'Die Bibliothek ist noch leer.'),
-    bib.ich.rolle === 'inhaber' ? el('p', {}, 'Unter ', el('a', { href: '#mehr' }, 'Mehr'), ' kannst du deine Übungen einlesen.') : null);
-  zeige(oben, uebungsFeld(auswahl).node);
+    bib.ich.rolle === 'inhaber' ? el('p', {}, 'Unter ', el('a', { href: '#mehr' }, 'Mehr'), ' kannst du deine Übungen einlesen.') : null, neueUebungLink(auswahl));
+  zeige(oben, neueUebungLink(auswahl), uebungsFeld(auswahl).node);
 }
 
 const absatz = (titel, text) => {
@@ -163,7 +165,7 @@ function uebungZeigen(id, auswahl) {
     u.video ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null,
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
     absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen),
-    auswahl ? null : wertungsfeld(u), auswahl ? null : sperrfeld(u));
+    auswahl ? null : wertungsfeld(u), auswahl ? null : aendernFeld(u), auswahl ? null : sperrfeld(u));
   skizzenZeigen(bilder); $('#ansicht h1').focus({ preventScroll: true });
 }
 
