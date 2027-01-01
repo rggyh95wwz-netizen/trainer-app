@@ -266,3 +266,11 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
   .teile details { border-top: 1px solid #999; border-radius: 0; padding: 0; break-inside: avoid; }
   .skizzen { grid-template-columns: 1fr 1fr; } .skizzen img { max-height: 7cm; object-fit: contain; }
 }
+
+/* Kurzhilfe beim Planen */
+.kurzfrage { display: flex; gap: 8px; margin: 0 0 10px; }
+.kurzfrage input { flex: 1; min-width: 0; margin: 0; }
+.kurzfrage button { flex: none; margin: 0; }
+.kurzhilfe dl { margin: 0 0 12px; display: grid; gap: 10px; }
+.kurzhilfe dt { color: var(--leise); font-size: .9rem; }
+.kurzhilfe dd { margin: 0; font-weight: 600; }
