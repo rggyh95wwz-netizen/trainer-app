@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 13, datum: '2027-01-01', titel: 'Claude fragt weniger', punkte: ['Claude schaut zuerst in der App nach Team, Zeit und letzten Trainings.', 'Es fragt nur noch, was dort nicht steht, zum Beispiel das Thema.'] },
   { pr: 12, datum: '2027-01-01', titel: 'Kurzhilfe beim Planen', punkte: ['Schreib oder sprich, was anders ist: «Nur 12 da», «75 Minuten», «Mehr Spiel» oder «Andere Übung».', 'Du siehst zuerst den Vorschlag und übernimmst oder verwirfst ihn.', 'Für alles Längere geht es weiter in der Claude-App.'] },
   { pr: 11, datum: '2027-01-01', titel: 'Trainings vom FC Frauenfeld', punkte: ['Wähle unter «Mehr» deine Teams. Ihre Trainingszeiten erscheinen in der Woche.', 'Ein Kreis beim Tag heisst: noch nicht geplant. Team, Beginn und Dauer sind beim Planen schon ausgefüllt.', 'Claude kennt diese Zeiten auch.'] },
   { pr: 10, datum: '2027-01-01', titel: 'Mit Claude planen', punkte: ['Die Claude-App liest deine Übungen und Trainings und speichert Pläne direkt hier.', 'Änderungen von Claude sind markiert. Du nimmst sie an oder zurück.', 'Claude kann nichts löschen und sieht keine Notizen und Rückblicke.', 'Die «Tafel» heisst jetzt «Aufstellen».'] },
