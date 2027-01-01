@@ -65,6 +65,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
         if (art === 'GET') { const ab = +(u.searchParams.get('offset') || 0), teil = tabelle.slice(ab, ab + 1000); return json(200, teil, { 'content-range': `${ab}-${ab + teil.length - 1}/${tabelle.length}` }); }
         if (schreibfehler) return json(403, { code: '42501', message: 'permission denied' });
         const z = tabelle.find(x => `eq.${x.id}` === u.searchParams.get('id'));
+        if (art === 'PATCH' && u.searchParams.has('uebung_id')) { const da = tabelle.filter(x => `eq.${x.uebung_id}` === u.searchParams.get('uebung_id')); da.forEach(x => Object.assign(x, daten)); return json(200, da.map(x => ({ id: x.id }))); }
         if (art === 'PATCH') { Object.assign(z, daten); return json(200, [{ id: z?.id }]); }
         if (art === 'DELETE') { tabelle.splice(tabelle.indexOf(z), 1); if (tabelle === trainings) tabellen.training_teile = tabellen.training_teile.filter(x => x.training_id !== z.id); return json(200, [{ id: z?.id }]); }
         if (tabelle !== bewertungen) for (const n of [daten].flat()) if (!tabelle.some(x => x.id === n.id)) tabelle.push(n);
@@ -243,6 +244,21 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/mehr.png`, fullPage: true });
     await zuUebungen(s); await s.getByText('1 Übung', { exact: true }).waitFor(); assert.equal(await s.locator('.bildkarte img').first().getAttribute('data-pfad'), 'bibliothek/1.svg', 'ruhige Skizze in der Liste');
     await s.locator('.bildkarte').first().click(); await s.getByRole('img', { name: 'Bewegtes Bild zu Neu' }).waitFor(); assert.equal(await s.getByRole('img', { name: 'Schritt für Schritt: Neu' }).count(), 1); assert.equal(await s.getByText('Video ansehen').count(), 0);
+  });
+  const yt = nr => `https://www.youtube.com/watch?v=${nr}`;
+  await lauf('Videos zuordnen und Doppelte zusammenlegen', { person: inhaber, quellen: quellen(),
+    uebungen: [uebung('ziel', { video: yt('aaaaaaaaaaa') }), uebung('falsch', { video: yt('bbbbbbbbbbb'), video_ab: 3 }), uebung('eigen', { video: yt('ccccccccccc'), video_ab: 7, video_bis: 9 }), uebung('V-1', { video: yt('ddddddddddd') }), uebung('V-2', {})],
+    bewertungen: [{ uebung_id: 'V-1', sterne: 4, favorit_kinder: true, favorit_jugend: false, kommentar: 'Gut' }, { uebung_id: 'ziel', sterne: 2, favorit_kinder: false, favorit_jugend: true, kommentar: 'Alt' }],
+    trainings: [{ id: 't1', person: ID, vorlage: false, titel: 'T', datum: '2027-01-02', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }], training_teile: [{ id: 'y1', training_id: 't1', pos: 1, block: 'h1', uebung_id: 'V-1', titel: '', minuten: 15, notiz: '', material: '' }] }, async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Mehr' }).first().click();
+    const lies = async () => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], videos: { ziel: { video: yt('ddddddddddd'), ab: 5, extern: true }, falsch: null, eigen: { video: yt('ccccccccccc'), ab: 1, bis: 2 }, gibtesnicht: null }, doppelt: { 'V-1': 'ziel', 'V-2': 'gibtesnicht' } })) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
+    await lies(); await s.getByText('0 neu, insgesamt 4. Vorlagen: 0. 3 Übungen ergänzt. 1 doppelte entfernt.').waitFor();
+    const u = id => db.uebungen.find(x => x.id === id), v = id => [u(id).video, u(id).video_ab, u(id).video_bis, u(id).video_extern];
+    assert.deepEqual(v('ziel'), [yt('ddddddddddd'), 5, null, true]); assert.deepEqual(v('falsch'), [null, null, null, false]);
+    assert.deepEqual(v('eigen'), [yt('ccccccccccc'), 7, 9, false], 'eigener Ausschnitt bleibt');
+    assert.ok(!u('V-1') && u('V-2'), 'nur mit Ziel entfernen'); assert.equal(db.training_teile[0].uebung_id, 'ziel');
+    const w = anfragen.find(a => a[0].endsWith('/bewertungen') && a[2] === 'POST')[1]; assert.deepEqual([w.uebung_id, w.sterne, w.favorit_kinder, w.favorit_jugend, w.kommentar], ['ziel', 2, true, true, 'Alt\nGut']);
+    await lies(); await s.getByText('3 Übungen ergänzt.', { exact: false }).waitFor(); await s.getByText('1 doppelte entfernt').waitFor({ state: 'detached' });
   });
   await lauf('Übung erfassen, ändern und löschen', { person: inhaber, uebungen: viele().slice(0, 3), quellen: quellen(), trainings: [{ id: 't9', person: ID, vorlage: false, titel: 'Alt', datum: '2026-12-01', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }] }, async (s, anfragen, db) => {
     server.skizzen = []; await anmelden(s); await zuUebungen(s); await s.getByRole('link', { name: 'Neue Übung' }).click();
