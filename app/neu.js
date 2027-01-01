@@ -2,7 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
-  { pr: 7, datum: '2027-01-01', titel: 'Was ist neu', punkte: ['Unten auf der Seite steht, welcher Stand läuft und seit wann.', 'Diese Liste zeigt alle Änderungen, die neuste zuoberst.'] },
+  { pr: 7, datum: '2027-01-01', titel: 'Face ID und «Was ist neu»', punkte: ['Anmelden mit Face ID oder Fingerabdruck. Einrichten unter «Mehr».', 'Unten auf der Seite steht, welcher Stand läuft und seit wann.', 'Diese Liste zeigt alle Änderungen, die neuste zuoberst.'] },
   { pr: 6, datum: '2026-12-30', titel: 'Neues Design', punkte: ['Woche auf einen Blick, hell und dunkel.', 'Planen auf der Zeitachse, mit Vorschlägen und Rückgängig.', 'Neue Ansicht für den Platz, Packliste und Rückblick.', 'Übungen als Wand aus Skizzen.'] },
   { pr: 5, datum: '2026-12-30', titel: 'Trainings planen', punkte: ['Trainings planen, auch aus Vorlagen.', 'Ansicht für den Platz mit Uhr und Ton.', 'Läuft auch ohne Netz.'] },
   { pr: 4, datum: '2026-12-30', titel: 'Übungen finden', punkte: ['Suchen, filtern, ansehen und bewerten.', 'Übungen und Quellen sperren.', 'Übungen einlesen.'] },

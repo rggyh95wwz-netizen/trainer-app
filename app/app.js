@@ -27,7 +27,7 @@ $('#testband').hidden = window.UMGEBUNG !== 'test';
 fuss(false);
 
 const db = konfig.url && window.supabase.createClient(konfig.url, konfig.schluessel, {
-  auth: { storageKey: `trainer-app-${window.UMGEBUNG}` },
+  auth: { storageKey: `trainer-app-${window.UMGEBUNG}`, experimental: { passkey: true } },
 });
 
 function fehlertext(e) {
@@ -39,8 +39,9 @@ function fehlertext(e) {
 
 function anmeldung(hinweis) {
   const mail = el('input', { id: 'mail', type: 'email', autocomplete: 'email', required: true });
-  const knopf = el('button', { type: 'submit' }, 'Code anfordern');
-  zeige(el('h1', {}, 'Trainer-App'), hinweis ? meldung(hinweis) : null,
+  const knopf = el('button', { type: 'submit', class: kannPasskey() ? 'zweit' : null }, 'Code anfordern');
+  const schnell = passkeyAnmelden();
+  zeige(el('h1', {}, 'Trainer-App'), hinweis ? meldung(hinweis) : null, schnell, schnell ? el('p', { class: 'leise' }, 'Oder mit einem Code per E-Mail:') : null,
     el('form', { onsubmit: async ev => {
       ev.preventDefault(); knopf.disabled = true;
       const adresse = mail.value.trim().toLowerCase();
@@ -50,7 +51,7 @@ function anmeldung(hinweis) {
       codeEingabe(adresse);
     } }, el('label', { for: 'mail' }, 'E-Mail-Adresse'), mail, knopf),
     el('p', { class: 'leise' }, 'Zugang haben nur eingeladene Personen.'));
-  mail.focus();
+  if (!schnell) mail.focus();
 }
 
 function codeEingabe(adresse, hinweis) {

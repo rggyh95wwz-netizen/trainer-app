@@ -20,6 +20,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     a.writeHead(200, { 'content-type': TYP[path.extname(f)] || 'text/plain' }).end(inhalt);
   }).listen(0);
   const adresse = `http://localhost:${server.address().port}/`;
+  server.passkeys = [];
   const browser = await chromium.launch();
 
   const bild = async (s, name, ganz = false) => { if (process.env.BILDER) { await s.waitForTimeout(300); await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: ganz }); } };
@@ -37,6 +38,15 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
       let inhalt; try { inhalt = r.request().postDataJSON(); } catch { /* Datei */ }
       anfragen.push([u.pathname, inhalt, r.request().method()]);
       const json = (status, o, mehr = {}) => r.fulfill({ status, headers: { ...kopf, 'content-type': 'application/json', ...mehr }, body: JSON.stringify(o) });
+      if (u.pathname.includes('/auth/v1/passkeys')) {
+        const da = server.passkeys, haut = { challenge: b64('probe'), timeout: 60000, rpId: 'localhost' };
+        if (u.pathname.endsWith('/registration/options')) return json(200, { challenge_id: 'c1', options: { challenge: b64('probe'), rp: { id: 'localhost', name: 'Probe' }, user: { id: b64(ID), name: 'anna@test.ch', displayName: 'Anna' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } });
+        if (u.pathname.endsWith('/registration/verify')) { da.push({ id: '00000000-0000-4000-8000-0000000000bb', friendly_name: 'iCloud-Schlüsselbund', created_at: '2027-01-01T08:00:00Z' }); return json(200, da[0]); }
+        if (u.pathname.endsWith('/authentication/options')) return json(200, { challenge_id: 'c2', options: { ...haut, userVerification: 'required' } });
+        if (u.pathname.endsWith('/authentication/verify')) return da.length ? json(200, { access_token: token, refresh_token: 'x', token_type: 'bearer', expires_in: 3600, user: { id: ID, aud: 'authenticated', email: 'anna@test.ch' } }) : json(400, { code: 400, error_code: 'webauthn_credential_not_found', msg: 'x' });
+        if (r.request().method() === 'DELETE') { da.length = 0; return json(200, {}); }
+        return json(200, da);
+      }
       if (u.pathname.endsWith('/otp')) return unbekannt ? json(422, { code: 422, error_code: 'otp_disabled', msg: 'Signups not allowed for otp' }) : json(200, {});
       if (u.pathname.endsWith('/verify')) return codeFalsch ? json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' })
         : json(200, { access_token: token, refresh_token: 'x', token_type: 'bearer', expires_in: 3600, user: { id: ID, aud: 'authenticated', email: 'anna@test.ch' } });
@@ -72,6 +82,19 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('button', { name: 'Code anfordern' }).click();
     await s.getByLabel('Code').fill('123 456'); await s.getByRole('button', { name: 'Anmelden' }).click();
   };
+
+  await lauf('Mit Passkey anmelden', { person: { name: 'Anna', rolle: 'trainer', aktiv: true } }, async (s, anfragen) => {
+    const cdp = await s.context().newCDPSession(s); await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+    const schnell = s.getByRole('button', { name: 'Mit Face ID oder Fingerabdruck' });
+    await schnell.waitFor(); await bild(s, 'anmelden'); await anmelden(s);
+    await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByRole('button', { name: 'Auf diesem Gerät einrichten' }).click();
+    await s.getByText('Eingerichtet.').waitFor(); await s.getByText('iCloud-Schlüsselbund · seit').waitFor(); await bild(s, 'passkey', true);
+    await s.getByRole('button', { name: 'Abmelden' }).click(); await schnell.click(); await s.getByRole('link', { name: 'Mehr' }).first().waitFor();
+    assert.equal(anfragen.filter(a => a[0].endsWith('/otp')).length, 1, 'zweites Mal ohne Code');
+    s.on('dialog', d => d.accept()); await s.getByRole('button', { name: 'Entfernen' }).click(); await s.getByText('Entfernt.').waitFor();
+    await s.getByRole('button', { name: 'Abmelden' }).click(); await schnell.click(); await s.getByText('Dieser Passkey gehört nicht zu').waitFor();
+  });
 
   await lauf('Was ist neu', { person: { name: 'Anna', rolle: 'trainer', aktiv: true } }, async s => {
     const zeile = s.locator('#version'); await s.getByLabel('E-Mail-Adresse').waitFor();

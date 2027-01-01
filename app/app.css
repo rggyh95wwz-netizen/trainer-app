@@ -126,6 +126,9 @@ section li { margin: 4px 0; }
 section .wand { padding: 0; }
 .absatz { white-space: pre-line; }
 .kasten { background: var(--karte); border-radius: 16px; padding: 14px 16px; }
+.passkey { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.passkey p { margin: 0; }
+#passkey + .leise { margin: 20px 0 0; }
 .sternwahl { display: flex; }
 .stern { background: none; color: var(--stern); width: 46px; padding: 0; margin: 0; font-size: 1.7rem; line-height: 1; }
 .wahl { background: var(--karte); color: inherit; border-color: var(--rand); margin: 4px 0; }
