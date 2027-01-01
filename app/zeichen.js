@@ -16,6 +16,11 @@ function tellerZeichen(farbe) {
   const [, mitte, dunkel] = MATERIALFARBE[farbe] || MATERIALFARBE.w;
   return [oval(.14, .4, 1.15, .32, SCHATTEN, { 'fill-opacity': .25 }), pfad('M-1.1 .12Q-.95-.2-.5-.42H.5Q.95-.2 1.1 .12Q.95 .52 0 .54Q-.95 .52-1.1 .12Z', mitte, umriss()), pfad('M-1.02 .16Q0 .5 1.02 .16Q.8 .46 0 .47Q-.8 .46-1.02 .16Z', dunkel, { 'fill-opacity': .7 }), oval(0, -.38, .46, .16, '#23402F', umriss(.1))];
 }
+/* Ganz flach aus Gummi, weiss oder rot. Liegt im Feld und stört den Ball nicht. */
+function gummiZeichen(farbe) {
+  const [hell, mitte, dunkel] = MATERIALFARBE[farbe] || MATERIALFARBE.w;
+  return [oval(0, .08, .8, .42, dunkel), oval(0, 0, .8, .42, mitte), oval(0, 0, .5, .24, 'none', { stroke: farbe === 'r' ? hell : dunkel, 'stroke-width': .08 })];
+}
 /* Gezeichnet ist das Tor links: Öffnung nach rechts, Netz nach links. Die anderen Seiten sind gedreht oder gespiegelt. */
 const TORDREHUNG = { l: '', r: 'scale(-1 1)', o: 'rotate(90)', u: 'rotate(-90)' };
 function torZeichen(gross, seite) {

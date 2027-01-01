@@ -473,7 +473,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   Object.assign(fuerUmbau.trainings[0], { anzahl: 16, platz: null }); Object.assign(fuerUmbau.training_teile.find(x => x.id === 'p3'), { block: 'h2', minuten: 20 });
   await lauf('Umbau planen', fuerUmbau, async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Umbau' }).click(); await s.getByRole('heading', { name: 'Vor dem Training aufbauen' }).waitFor(); await bild(s, 'umbau', true);
-    await s.getByText('Teller').first().waitFor(); await s.getByText('gelbe Pylonen').first().waitFor(); await s.getByRole('button', { name: 'Ganzer Platz' }).click(); await s.getByText('Kein Umbau nötig.').waitFor();
+    await s.getByText('Gummiteller').first().waitFor(); await s.getByText('gelbe Pylonen').first().waitFor(); await s.getByRole('button', { name: 'Ganzer Platz' }).click(); await s.getByText('Kein Umbau nötig.').waitFor();
     await s.locator('.umbauliste button').nth(2).click(); await s.getByText('Pylonentore statt Minitore').waitFor(); await s.getByText('4 Felder, 20 × 15 m, je 4 Personen').waitFor();
     await s.locator('.umbauliste button').nth(3).click(); await s.getByText('8 Personen').waitFor(); await s.getByRole('button', { name: '2 Trainer' }).click(); assert.equal(await s.getByText('Zweite Gruppe').count(), 0, 'geht auf');
     assert.match(await s.evaluate(() => { trainingVon('t1').anzahl = 13; const q = umbauPlan('t1').phasen.find(x => x.x.id === 'p3').bloecke; trainingVon('t1').anzahl = 16; return q.map(x => `${x.D.p}${x.zweite ? ' zweite' : ''}`).join(); }), /^8,5 zweite$/);
