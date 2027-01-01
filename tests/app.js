@@ -136,7 +136,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   });
 
   /* Übungen */
-  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
+  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, video_ab: null, video_bis: null, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
   const viele = () => [
     uebung('a', { titel: 'Rondo 1 gegen 1 <img src=x onerror=alert(1)>', teil: 'sf', fokus: 'TA', skizzen: ['bibliothek/a.svg', 'bibliothek/b.svg'], beschreibung: 'Zeile eins\nZeile zwei', coaching: 'Kopf hoch\nTempo', video: 'https://video.test/1' }),
     uebung('b', { titel: 'Grosses Spiel 11 gegen 11', quelle: 'w' }), uebung('c', { titel: 'Pässe in die Tiefe', beschreibung: 'Danach 1:1 auf das Tor' }),
@@ -173,6 +173,41 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('button', { name: 'leeren' }).click(); await s.getByRole('button', { name: 'Alle 1103 Übungen anzeigen' }).click(); await s.evaluate(() => scrollTo(0, 1500)); await s.waitForTimeout(100);
     await karten.nth(15).click(); await s.getByRole('heading', { name: 'Ablauf' }).or(s.getByRole('heading', { name: 'Meine Bewertung' })).first().waitFor();
     await s.goBack(); await karten.nth(15).waitFor(); assert.ok(Math.abs(await s.evaluate(() => scrollY) - 1500) < 250, 'Liste bleibt an derselben Stelle');
+  });
+  /* Nachgestellter Player: meldet sich wie der echte erst nach «listening», kennt seekTo und zählt die Zeit auf Zuruf weiter. */
+  const nachbau = `<script>let an = false, t = 0; const sag = (event, info) => an && parent.postMessage(JSON.stringify({ event, info }), '*');
+    window.weiter = s => { t = s; sag('infoDelivery', { currentTime: t }); }; window.ende = () => sag('infoDelivery', { playerState: 0 }); window.fehler = () => sag('onError', 101); window.springe = [];
+    addEventListener('message', e => { const m = JSON.parse(e.data); if (m.event === 'listening') { an = true; sag('onReady'); } if (m.func === 'seekTo') { springe.push(m.args[0]); weiter(m.args[0]); } });</script>`;
+  const mitVideo = mehr => [uebung('y', { titel: 'Rondo', video: 'https://youtu.be/abcdefghijk?rel=0', ...mehr }), uebung('z', { titel: 'Anderes', video: 'https://youtube.com.boese.test/watch?v=abcdefghijk' })];
+  await lauf('Video abspielen und Ausschnitt festlegen', { person: inhaber, uebungen: mitVideo(), quellen: quellen() }, async (s, anfragen) => {
+    const aufrufe = []; await s.context().route('https://www.youtube-nocookie.com/**', r => { aufrufe.push([new URL(r.request().url()), r.request().headers().referer]); return r.fulfill({ contentType: 'text/html', body: nachbau }); });
+    await anmelden(s); await zuUebungen(s); await s.locator('.karte', { hasText: 'Rondo' }).click();
+    await s.getByText('Ganzes Video', { exact: true }).waitFor(); assert.equal(aufrufe.length, 0, 'Vor dem Tippen geht nichts an YouTube'); await bild(s, 'video-vorher');
+    await s.getByRole('button', { name: 'Video abspielen' }).click(); const ab = s.getByRole('button', { name: 'Ab hier' }), bis = s.getByRole('button', { name: 'Bis hier' });
+    await s.waitForFunction(() => !document.querySelector('.video .paar button').disabled);
+    assert.equal(aufrufe[0][0].pathname, '/embed/abcdefghijk'); assert.equal(aufrufe[0][0].searchParams.has('start'), false); assert.equal(aufrufe[0][1], adresse, 'YouTube braucht die Herkunft, sonst Fehler 153');
+    const rahmen = s.frames().find(f => f.url().includes('nocookie')), weiter = async z => { await rahmen.evaluate(x => weiter(x), z); await s.waitForTimeout(50); };
+    await weiter(12.7); await ab.click(); await s.getByText('Ausschnitt ab 0:12').waitFor();
+    await weiter(5); await bis.click(); await s.getByText('muss nach «Ab hier» liegen').waitFor();
+    await weiter(74.2); await bis.click(); await s.getByText('Ausschnitt 0:12 bis 1:15').waitFor();
+    await s.waitForTimeout(50); assert.deepEqual(await rahmen.evaluate(() => springe), [12], 'Nach «Bis hier» läuft der Ausschnitt von vorne');
+    await weiter(74.5); assert.equal(await rahmen.evaluate(() => springe.length), 1); await weiter(75.1); assert.deepEqual(await rahmen.evaluate(() => springe), [12, 12], 'Am Ende zurück zum Anfang');
+    await weiter(90); await weiter(91); assert.equal(await rahmen.evaluate(() => springe.length), 2, 'Selber weiter hinten schauen geht');
+    await rahmen.evaluate(() => ende()); await s.waitForTimeout(50); assert.equal(await rahmen.evaluate(() => springe.length), 3);
+    await s.getByText('Gespeichert.', { exact: true }).waitFor(); await bild(s, 'video', true);
+    const gespeichert = Object.assign({}, ...anfragen.filter(a => a[0].endsWith('/uebungen') && a[2] === 'PATCH').map(a => a[1])); assert.deepEqual(gespeichert, { video_ab: 12, video_bis: 75 });
+    await s.reload(); await s.getByText('Ausschnitt 0:12 bis 1:15').waitFor(); await s.getByRole('button', { name: 'Video abspielen' }).click(); await s.waitForFunction(() => !document.querySelector('.video .paar button').disabled);
+    assert.deepEqual(['start', 'end'].map(k => aufrufe.at(-1)[0].searchParams.get(k)), ['12', '75']);
+    await s.getByRole('button', { name: 'Ganzes Video zeigen' }).click(); await s.getByText('Ganzes Video', { exact: true }).waitFor();
+    await s.frames().find(f => f.url().includes('nocookie')).evaluate(() => fehler()); await s.getByText('nicht abspielen').waitFor();
+    assert.equal(await s.getByRole('link', { name: 'Auf YouTube öffnen' }).getAttribute('rel'), 'noopener noreferrer');
+    await zuUebungen(s); await s.locator('.karte', { hasText: 'Anderes' }).click(); await s.getByRole('link', { name: 'Video ansehen' }).waitFor(); assert.equal(await s.getByRole('button', { name: 'Video abspielen' }).count(), 0, 'Fremde Adresse bleibt ein Link');
+  });
+  await lauf('Video für Trainer ohne Knöpfe', { person: { ...inhaber, rolle: 'trainer' }, uebungen: mitVideo({ video_ab: 3 }), quellen: quellen() }, async s => {
+    await s.context().route('https://www.youtube-nocookie.com/**', r => r.fulfill({ contentType: 'text/html', body: nachbau }));
+    await anmelden(s); await zuUebungen(s); await s.locator('.karte', { hasText: 'Rondo' }).click(); await s.getByRole('button', { name: 'Video abspielen' }).click();
+    await s.locator('iframe').waitFor(); await s.getByText('Ausschnitt ab 0:03').waitFor(); assert.equal(await s.getByRole('button', { name: 'Ab hier' }).count(), 0);
+    await s.context().setOffline(true); await s.goBack(); await s.locator('.karte', { hasText: 'Rondo' }).click(); await s.getByRole('button', { name: 'Video abspielen' }).click(); await s.getByText('braucht Internet').waitFor();
   });
   await lauf('Trainer kann nicht sperren, Fehler beim Speichern wird gezeigt', { person: { ...inhaber, rolle: 'trainer' }, uebungen: viele().slice(0, 3), quellen: quellen(), schreibfehler: true }, async s => {
     await anmelden(s); await zuUebungen(s); await s.locator('.karte').first().click(); await s.getByRole('button', { name: '4 Sterne' }).click(); await s.getByText('Das hat nicht geklappt').waitFor();
@@ -349,7 +384,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   await lauf('Auf dem Platz mit Uhr, dann Rückblick', { ...plan(), dunkel: true }, async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Auf den Platz' }).click(); const knopf = n => s.getByRole('button', { name: n, exact: true });
     await s.getByRole('heading', { name: 'Fangen' }).waitFor(); await s.getByText('Teil 1 von 3').waitFor(); assert.match(await s.getByRole('timer').innerText(), /^0[12]:/);
-    await s.clock.runFor(130000); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor(); await s.getByText('Dazu: Pässe in die Tiefe').waitFor(); await s.getByText('Laut sein').waitFor(); await bild(s, 'platz');
+    await s.clock.runFor(130000); await s.getByRole('heading', { name: 'Rondo 1 gegen 1' }).waitFor(); await s.getByText('Dazu: Pässe in die Tiefe').waitFor(); await s.getByText('Laut sein').waitFor(); await s.getByRole('link', { name: 'Video ansehen' }).waitFor(); await bild(s, 'platz');
     await s.setViewportSize({ width: 844, height: 390 }); await bild(s, 'platz-quer'); await s.setViewportSize({ width: 390, height: 844 });
     await knopf('Pause').click(); await knopf('Weiterlaufen').waitFor(); const steht = await s.getByRole('timer').innerText(); await s.clock.runFor(5000); assert.equal(await s.getByRole('timer').innerText(), steht);
     await knopf('Nächster Teil').click(); await s.getByRole('heading', { name: 'Ausklang' }).waitFor(); assert.equal(await s.getByRole('timer').innerText(), '05:00');

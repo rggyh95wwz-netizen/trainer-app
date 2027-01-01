@@ -52,7 +52,7 @@ function erfassen(id) {
   const name = el('input', { type: 'text', maxlength: 200, autocomplete: 'off', oninput: () => { const t = name.value.trim(); hinweis.textContent = t ? '' : 'Ohne Titel bleibt der alte stehen.'; if (t) setze({ titel: t }); } }); name.value = u.titel;
   const hinweis = el('p', { class: 'meldung', role: 'status' }), videoHinweis = el('p', { class: 'meldung', role: 'status' });
   const video = el('input', { type: 'url', maxlength: 500, autocomplete: 'off', placeholder: 'https://…', oninput: () => {
-    const v = video.value.trim(), gut = !v || /^https:\/\/\S+$/.test(v); videoHinweis.textContent = gut ? '' : 'Der Link muss mit https:// beginnen.'; if (gut) setze({ video: v || null });
+    const v = video.value.trim(), gut = !v || /^https:\/\/\S+$/.test(v); videoHinweis.textContent = gut ? '' : 'Der Link muss mit https:// beginnen.'; if (gut) setze({ video: v || null, ...(videoId(v) !== videoId(u.video) ? { video_ab: null, video_bis: null } : {}) });
   } }); video.value = u.video ?? '';
   const fokus = el('div', { class: 'viere', role: 'group', 'aria-label': 'Fokus' }, ...Object.entries(FOKUS).map(([k, n]) => el('button', { type: 'button', class: 'wahl', 'data-k': k, 'aria-pressed': String(u.fokus === k), onclick: () => {
     setze({ fokus: u.fokus === k ? null : k }); for (const b of fokus.children) b.setAttribute('aria-pressed', String(b.dataset.k === u.fokus));

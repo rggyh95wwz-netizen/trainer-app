@@ -23,7 +23,7 @@ async function alle(tabelle, spalten, ordnung) {
 
 async function datenHolen(ich) {
   const [uebungen, quellen, wertung, trainings, teile, teams] = await Promise.all([
-    alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
+    alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, video_ab, video_bis, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
     alle('quellen', 'id, name, gesperrt', 'name'),
     alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id'),
     alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick, aus_claude, vorher_id:vorher->training->>id', 'id'),
@@ -80,7 +80,6 @@ const skizze = (pfad, alt) => el('img', { 'data-pfad': pfad, alt, loading: 'lazy
 /* Aus Videos: «clip-…» läuft von selbst in Schleife, «schritte-…» zeigt vier Bilder mit kurzen Sätzen. Beides bringt das Einlesen. */
 const istClip = p => p.includes('/clip-'), istSchritte = p => p.includes('/schritte-');
 const bildName = (pfade, i, titel) => istClip(pfade[i]) ? `Bewegtes Bild zu ${titel}` : istSchritte(pfade[i]) ? `Schritt für Schritt: ${titel}` : pfade.length > 1 ? `Skizze ${i + 1} zu ${titel}` : `Skizze zu ${titel}`;
-const videoKnopf = u => u?.video && !u.skizzen.some(istClip) ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null;
 /* In Listen die ruhige, kleine Skizze. */
 const listenBild = u => u.skizzen.find(p => !istClip(p) && !istSchritte(p)) || u.skizzen[0];
 
@@ -169,7 +168,7 @@ function uebungZeigen(id, auswahl) {
     auswahl?.nehmen ? el('button', { type: 'button', class: 'riesig', onclick: auswahl.nehmen }, 'Diese Übung nehmen') : null,
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')),
     bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null,
-    videoKnopf(u),
+    videoFeld(u, !auswahl && darfUebung(u)),
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
     absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen),
     auswahl ? null : wertungsfeld(u), auswahl ? null : aendernFeld(u), auswahl ? null : sperrfeld(u));
