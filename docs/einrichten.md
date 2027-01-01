@@ -66,3 +66,13 @@ Claude liest und speichert über einen eigenen Connector. Er läuft als Edge Fun
 5. In Claude unter **Connectors** einen eigenen Connector anlegen: Adresse `https://<Projekt>.supabase.co/functions/v1/mcp`, unter den erweiterten Angaben die Client ID, kein Geheimnis. Danach **Verbinden** und in der Trainer-App **Erlauben**.
 
 Nach jeder Änderung an `supabase/functions/mcp` Schritt 4 wiederholen.
+
+## Anmeldungen zum Training
+
+Zeigt, wer ins Training kommt, nur mit Vornamen. Die Daten kommen bei jedem Aufruf frisch aus der FCF Staff App (Function `trainerapp`) und werden nirgends gespeichert.
+
+1. Datenbank aktualisieren (ab `0009_anmeldungen.sql`) und die Function `mcp` neu hochladen.
+2. In der FCF Staff App unter **Einstellungen, Daten, Trainer-App verbinden** einen Code holen.
+3. In der Trainer-App unter **Mehr, Wer kommt ins Training?** einfügen und **Verbinden**.
+
+Der Code gehört einer Person und steht nur in ihrer Zeile in `verein_zugang`. In der FCF Staff App beendet sie den Zugang jederzeit.

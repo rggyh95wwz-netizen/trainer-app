@@ -17,7 +17,7 @@ function tagesKarte(t) {
   const b = beginnMinuten(t), m = summe(t.id), vorbei = t.datum < heuteTag();
   return el('section', { class: 'tageskarte' },
     el('div', {}, el('p', { class: 'leise' }, [b === null ? `${m} Min.` : `${uhr(b)} bis ${uhr(b + m)}`, teamName(t), t.anzahl ? `${t.anzahl} Personen` : ''].filter(Boolean).join(' · ')), el('h2', { class: 'gross' }, t.titel || 'Training')),
-    ablaufBalken(t.id), claudeHinweis(t, () => startSeite()),
+    ablaufBalken(t.id), anmeldungListe(anmeldungZu(t)), claudeHinweis(t, () => startSeite()),
     el('a', { class: 'knopf voll riesig', href: `#${vorbei ? 'rueckblick' : 'platz'}/${t.id}` }, vorbei ? 'Rückblick' : 'Auf den Platz'),
     el('div', { class: 'paar' },
       darfAendern() ? el('a', { class: 'knopf', href: `#planen/${t.id}` }, 'Ändern') : null,
@@ -40,6 +40,7 @@ function startSeite() {
   const amTag = meine.filter(t => t.datum === wahl).sort((a, b) => (a.beginn || '').localeCompare(b.beginn || ''));
   const status = el('p', { role: 'status' }), datum = new Date(`${wahl}T12:00`), verein = vereinOffen(wahl);
   if (vereinsTeams().length) planHolen().then(neu => { if (neu && document.body.classList.contains('ort-start')) startSeite(); });
+  if (!bib.ohneNetz) anmeldungenHolen().then(neu => { if (neu && document.body.classList.contains('ort-start') && !$('#ansicht details[open]')) startSeite(); });
   const geh = (d, fokus) => { zuTag(d); startSeite(); $(fokus).focus({ preventScroll: true }); };
   const pfeil = (um, name, bild) => el('button', { type: 'button', class: 'rund', id: `woche${um}`, 'aria-label': name, onclick: () => geh(tagPlus(wahl, um), `#woche${um}`) }, icon(bild));
   const tage = Array.from({ length: 7 }, (_, i) => {
@@ -55,7 +56,7 @@ function startSeite() {
     ...amTag.map(tagesKarte), ...verein.map(s => vereinKarte(s, wahl, status)),
     amTag.length || verein.length ? null : el('section', { class: 'tageskarte' }, el('div', {}, el('p', { class: 'leise' }, datumLang(wahl)), el('h2', { class: 'gross' }, 'Kein Training geplant')),
       darfAendern() ? el('div', { class: 'stapel' }, neu('Training planen'), planWege(wahl)) : null),
-    status, pauseText(wahl), nochZuTun(meine),
+    status, anmeldungen.code && anmeldungen.fehler ? el('p', { class: 'leise' }, anmeldungen.fehler) : null, pauseText(wahl), nochZuTun(meine),
     el('p', { class: 'zeile' }, amTag.length && darfAendern() ? neu('Weiteres Training an diesem Tag') : null, meine.length ? el('a', { class: 'verweis', href: '#alle' }, 'Alle Trainings') : null));
 }
 

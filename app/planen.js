@@ -112,7 +112,7 @@ function angaben(t, danach) {
   return el('details', { class: 'kasten angaben', open: !t.titel }, el('summary', {}, 'Thema, Datum und Ziele'), el('div', { class: 'felder' }, beschriftet('p-titel', t.vorlage ? 'Titel' : 'Thema', titel),
     t.vorlage ? null : el('div', { class: 'paar' }, beschriftet('p-datum', 'Datum', datum), beschriftet('p-beginn', 'Beginn', beginn)),
     t.vorlage ? null : teamWahl(t, danach),
-    el('div', { class: 'paar' }, beschriftet('p-minuten', 'Dauer in Minuten', ziel), beschriftet('p-anzahl', 'Anzahl Personen', anzahl)),
+    el('div', { class: 'paar' }, beschriftet('p-minuten', 'Dauer in Minuten', ziel), beschriftet('p-anzahl', 'Anzahl Personen', anzahl)), anmeldungPlan(t, anzahl, n => setze({ anzahl: n })),
     el('div', {}, el('span', { class: 'beschriftung' }, 'Fokus'), fokus), beschriftet('p-ziele', 'Lernziele', ziele)));
 }
 

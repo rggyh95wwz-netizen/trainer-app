@@ -7,7 +7,7 @@ const kannAblegen = 'caches' in window;
 const versuche = async tun => { if (!kannAblegen) return null; try { return await tun(await caches.open(SPEICHER)); } catch { return null; } };
 
 const gemerkt = () => versuche(async c => (await c.match(ablage('stand')))?.json());
-const vergessen = async () => { bilderLokal.forEach(u => URL.revokeObjectURL(u)); bilderLokal.clear(); try { localStorage.removeItem(PACKLISTE); } catch { /* nichts da */ } if (kannAblegen) try { await caches.delete(SPEICHER); } catch { /* nichts da */ } };
+const vergessen = async () => { anmeldungenVergessen(); bilderLokal.forEach(u => URL.revokeObjectURL(u)); bilderLokal.clear(); try { localStorage.removeItem(PACKLISTE); } catch { /* nichts da */ } if (kannAblegen) try { await caches.delete(SPEICHER); } catch { /* nichts da */ } };
 
 let merkUhr;
 function merken() {

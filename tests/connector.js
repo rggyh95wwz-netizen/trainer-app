@@ -9,11 +9,15 @@ const prozesse = [], ende = () => prozesse.forEach(p => p.kill());
 const warte = async tun => { for (let i = 0; i < 75; i++) { try { return await tun(); } catch { await new Promise(r => setTimeout(r, 200)); } } throw new Error('Startet nicht'); };
 
 (async () => {
-  const PR = 54310, FN = 54311;
+  const PR = 54310, FN = 54311, CODE = `fcf_${'a1'.repeat(32)}`;
   /* Wie bei Supabase: Anmeldung und Datenbank unter einer Adresse. */
   const tor = http.createServer(async (q, a) => {
     const t = (q.headers.authorization || '').replace('Bearer ', '');
     if (q.url === '/verein/rest/v1/rpc/training_web') return a.writeHead(200).end(JSON.stringify({ plaene: [{ von: '2026-11-01', bis: '2027-03-31', pausen: [{ von: '2027-03-15', bis: '2027-03-21', grund: 'Ferien' }], trainings: [{ team: 'FF14', name: 'FF14', tag: 1, von: '18:00', bis: '19:30', ort: 'Halle', ab: null }, { team: 'FF14', name: 'FF14', tag: 3, von: '18:00', bis: '19:30', ort: 'Halle', ab: '2027-03-10' }, { team: 'H1', name: 'H1', tag: 1, von: '19:30', bis: '21:00', ort: 'Halle' }] }] }));
+    if (q.url.startsWith('/verein/functions/v1/trainerapp')) {
+      if (q.headers['x-zugang'] !== CODE) return a.writeHead(401).end('{}');
+      assert.equal(q.url.split('?')[1], 'teams=FF14'); return a.writeHead(200).end(JSON.stringify({ trainings: [{ team: 'FF14', datum: '2027-03-08', von: '18:05', bis: '19:30', dabei: ['Mia K.', 'Mia L.'], verfuegbar: ['Lea'], abgemeldet: ['Nora'], offen: ['Zoe'], weitere: 2, staff: 1 }] }));
+    }
     if (q.url === '/auth/v1/user') return a.writeHead(t && echt(t) ? 200 : 403).end('{}');
     const teile = []; for await (const c of q) teile.push(c);
     const r = await fetch(`http://127.0.0.1:${PR}${q.url.replace('/rest/v1', '')}`, { method: q.method, headers: { authorization: q.headers.authorization, 'content-type': 'application/json', ...(q.headers.prefer ? { prefer: q.headers.prefer } : {}) }, body: teile.length ? Buffer.concat(teile) : undefined });
@@ -48,6 +52,9 @@ const warte = async tun => { for (let i = 0; i < 75; i++) { try { return await t
   assert.match((await ruf('vereinstrainings_lesen', { von: '2027-03-01', bis: '2027-03-31' })).hinweis, /noch kein Team/);
   sql("insert into public.teams (person, name, fcf_team) select id, 'Meine FF14', 'FF14' from public.personen where name = 'Cleo'");
   r = await ruf('vereinstrainings_lesen', { von: '2027-03-01', bis: '2027-03-31' }); assert.deepEqual(r.trainings.map(t => t.datum.slice(8)), ['01', '08', '10', '22', '24', '29', '31']); assert.deepEqual([r.trainings[0].team, r.pausen], ['Meine FF14', ['Ferien vom 2027-03-15 bis 2027-03-21']]);
+  const a = r.trainings.find(t => t.datum === '2027-03-08').anmeldung; assert.deepEqual([a.kommen, a.abgemeldet, a.offen, a.namen.dabei, 'anmeldung' in r.trainings[0]], [3, 1, 3, ['Mia K.', 'Mia L.'], false]); assert.ok(!JSON.stringify(r).includes(CODE), 'Code bleibt verborgen');
+  sql("update public.verein_zugang set schluessel = 'fcf_' || repeat('b', 64)"); r = await ruf('vereinstrainings_lesen', { von: '2027-03-01', bis: '2027-03-31' }); assert.match(r.hinweis, /gilt nicht mehr/); assert.equal(r.trainings.length, 7, 'Plan bleibt da');
+  sql('delete from public.verein_zugang'); r = await ruf('vereinstrainings_lesen', { von: '2027-03-01', bis: '2027-03-31' }); assert.ok(!r.hinweis && r.trainings.every(t => !t.anmeldung));
   const vorlage = (await ruf('vorlagen_lesen', {})).vorlagen[0]; assert.equal((await ruf('vorlagen_lesen', { id: vorlage.id })).vorlagen[0].teile.length, 1);
 
   assert.match((await ruf('training_speichern', { titel: 'X' })).fehler, /Datum/); assert.match((await ruf('training_speichern', { id: '00000000-0000-4000-8000-000000000099' })).fehler, /gibt es nicht/);
