@@ -37,6 +37,8 @@ select test.verboten($$update public.uebungen set video_kommentar = 'javascript:
 update public.uebungen set video_kommentar = 'https://video.test/2' where id = 'frei';
 select test.verboten($$update public.uebungen set varianten = '{}' where id = 'frei'$$, 'Varianten sind eine Liste');
 update public.uebungen set varianten = '[{"titel": "x", "skizzen": ["bibliothek/var.jpg"]}]' where id = 'frei';
+select test.verboten($$update public.uebungen set aufbau = '[]' where id = 'frei'$$, 'Aufbau ist ein Objekt');
+update public.uebungen set aufbau = '{"b": 20, "h": 15, "e": []}' where id = 'frei';
 update public.uebungen set varianten = '[{"titel": "y", "skizzen": ["bibliothek/varzu.jpg"]}]' where id = 'zu1';
 update public.uebungen set video_ab = 12, video_bis = 40, video_extern = true where id = 'frei';
 select test.verboten($$update public.uebungen set video_bis = 5 where id = 'frei'$$, 'Ausschnitt endet vor dem Anfang');
@@ -60,6 +62,9 @@ insert into public.trainings (id, datum, team_id) values ('00000000-0000-0000-00
 insert into public.training_teile (training_id, pos, uebung_id) values ('00000000-0000-0000-0000-000000000002', 1, 'frei');
 insert into public.bewertungen (uebung_id, sterne) values ('frei', 5);
 select test.gleich((select count(*) from public.trainings), 2, 'Eigenes Training und Vorlage für alle');
+update public.trainings set platz = '{"teil": "halb"}' where datum = '2027-01-05';
+select test.gleich((select count(*) from public.trainings where platz->>'teil' = 'halb'), 1, 'Platz am eigenen Training');
+select test.verboten($$update public.trainings set platz = '"halb"' where datum = '2027-01-05'$$, 'Platz ist ein Objekt');
 select test.verboten($$update public.personen set rolle = 'inhaber'$$, 'Rolle selbst ändern');
 select test.verboten($$update public.personen set name = 'X'$$, 'Personen ändern als Trainer');
 select test.verboten($$insert into public.einladungen values ('x@test.ch', 'X')$$, 'Einladen als Trainer');

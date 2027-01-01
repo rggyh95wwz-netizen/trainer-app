@@ -30,7 +30,7 @@ const kommen = a => a.dabei.length + a.verfuegbar.length;
 const ohneAntwort = a => a.offen.length + a.weitere;
 /* Zum Rechnen taugt die Zahl erst, wenn mindestens die Hälfte geantwortet hat. */
 const kommenSicher = a => a && kommen(a) && ohneAntwort(a) <= kommen(a) + a.abgemeldet.length ? kommen(a) : null;
-const anmeldungText = a => [`${kommen(a)} kommen`, a.abgemeldet.length ? `${a.abgemeldet.length} abgemeldet` : '', ohneAntwort(a) ? `${ohneAntwort(a)} offen` : ''].filter(Boolean).join(' · ');
+const anmeldungText = a => [`${kommen(a)} kommen`, a.abgemeldet.length ? `${a.abgemeldet.length} abgemeldet` : '', ohneAntwort(a) ? `${ohneAntwort(a)} offen` : '', a.staff ? `${a.staff} Trainer` : ''].filter(Boolean).join(' · ');
 
 function anmeldungListe(a) {
   if (!a) return null;

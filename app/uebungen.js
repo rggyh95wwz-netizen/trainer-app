@@ -23,10 +23,10 @@ async function alle(tabelle, spalten, ordnung) {
 
 async function datenHolen(ich) {
   const [uebungen, quellen, wertung, trainings, teile, teams] = await Promise.all([
-    alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, video_ab, video_bis, video_extern, video_kommentar, varianten, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
+    alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, video_ab, video_bis, video_extern, video_kommentar, varianten, aufbau, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
     alle('quellen', 'id, name, gesperrt', 'name'),
     alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id'),
-    alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick, aus_claude, vorher_id:vorher->training->>id', 'id'),
+    alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick, platz, aus_claude, vorher_id:vorher->training->>id', 'id'),
     alle('training_teile', 'id, training_id, pos, block, uebung_id, titel, minuten, organisation, beschreibung, coaching, variationen, material, notiz', 'id'),
     alle('teams', 'id, person, name, fcf_team', 'name')]);
   return { ich, uebungen, quellen, wertung, trainings, teile, teams };

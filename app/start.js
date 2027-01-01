@@ -21,7 +21,7 @@ function tagesKarte(t) {
     el('a', { class: 'knopf voll riesig', href: `#${vorbei ? 'rueckblick' : 'platz'}/${t.id}` }, vorbei ? 'Rückblick' : 'Auf den Platz'),
     el('div', { class: 'paar' },
       darfAendern() ? el('a', { class: 'knopf', href: `#planen/${t.id}` }, 'Ändern') : null,
-      vorbei ? null : el('a', { class: 'knopf', href: `#einpacken/${t.id}` }, 'Einpacken'), vorbei ? null : el('a', { class: 'knopf', href: `#tafel/${t.id}` }, 'Aufstellen'), el('a', { class: 'knopf', href: `#training/${t.id}` }, 'Ansehen')));
+      vorbei ? null : el('a', { class: 'knopf', href: `#einpacken/${t.id}` }, 'Einpacken'), vorbei ? null : el('a', { class: 'knopf', href: `#tafel/${t.id}` }, 'Aufstellen'), vorbei ? null : el('a', { class: 'knopf', href: `#umbau/${t.id}` }, 'Umbau'), el('a', { class: 'knopf', href: `#training/${t.id}` }, 'Ansehen')));
 }
 function nochZuTun(meine) {
   const heute = heuteTag(), kurz = t => [new Date(`${t.datum}T12:00`).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }), t.titel].filter(Boolean).join(', ');

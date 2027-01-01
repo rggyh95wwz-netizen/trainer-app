@@ -41,12 +41,13 @@ function platz(id) {
     if (l.ende) { l.rest = (l.ende - Date.now()) / 1000; l.ende = null; } else l.ende = Date.now() + l.rest * 1000; tick();
   } });
   const inhalte = block.map(x => teilInhalt(x, true)), naechster = g[l.i + 1], folgenMoeglich = nachUhr(t, g), schluss = letzter && !t.vorlage && meins(t);
+  const paar = t.platz?.gruppen && gruppenPaar(id), j = paar ? paar.indexOf(block[0]) : -1, gruppen = j < 0 ? null : el('p', {}, el('strong', {}, j ? 'Gruppen wechseln. ' : 'Zwei Gruppen. '), `Gruppe ${j ? 2 : 1} ist hier, Gruppe ${j ? 1 : 2} bei «${nennen(paar[1 - j])}».`);
   const segmente = el('div', { class: 'segmente', 'aria-hidden': 'true' }, ...g.map((s, i) => { const e = el('span', { class: i < l.i ? 'war' : i === l.i ? 'jetzt' : '' }); e.style.flexGrow = Math.max(1, dauer(s)); return e; }));
 
   zeige(el('header', { class: 'platzkopf' }, el('a', { class: 'rund', href: t.vorlage ? `#training/${id}` : '#', 'aria-label': 'Platzansicht schliessen' }, icon('zu')), el('strong', {}, `Teil ${l.i + 1} von ${g.length}`), themaKnopf()), segmente,
     el('div', { class: 'platz' }, el('div', { class: 'platzuhr' }, anzeige, hinweis,
       !l.folgen && folgenMoeglich && !folgenMoeglich.fertig ? el('button', { type: 'button', class: 'text', onclick: () => { const p = nachUhr(t, g); l.folgen = true; l.ende = null; l.gemeldet = false; l.i = p?.i ?? 0; l.rest = null; platz(id); } }, 'Der Uhrzeit folgen') : null),
-    el('div', { class: 'platzinhalt' }, el('p', { class: 'leise' }, blockName(block[0])), el('h1', { tabindex: '-1' }, teilTitel(block[0]) || blockName(block[0])),
+    el('div', { class: 'platzinhalt' }, el('p', { class: 'leise' }, blockName(block[0])), el('h1', { tabindex: '-1' }, teilTitel(block[0]) || blockName(block[0])), gruppen,
       ...inhalte.flatMap((x, i) => [i ? el('h2', { class: 'dazu' }, `Dazu: ${teilTitel(block[i]) || blockName(block[i])}`) : null, x.leer ? null : x.feld]))),
     el('div', { class: 'fuss' }, el('p', { class: 'leise danach' }, naechster ? `Danach: ${teilTitel(naechster[0]) || blockName(naechster[0])}` : 'Letzter Teil'),
       el('div', { class: 'reihe' }, el('button', { type: 'button', class: 'viereck gross', 'aria-label': 'Vorheriger Teil', disabled: l.i === 0, onclick: () => gehe(l.i - 1) }, icon('links')), los,

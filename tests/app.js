@@ -81,7 +81,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await kontext.route('https://sudpqpimuisvokekmdoz.supabase.co/**', r => seite.ohneNetz ? r.abort() : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ heute: '2027-01-05', plaene: [{ art: 'winter', von: '2026-11-01', bis: '2027-03-31', pausen: [{ von: '2026-12-14', bis: '2027-01-06', grund: 'Winterpause' }], trainings: [
       { team: 'FF14', name: 'Juniorinnen FF14', tag: 3, von: '18:00', bis: '19:30', ort: 'Halle Nord', raum: 'oben' }, { team: 'FF14', name: 'Juniorinnen FF14', tag: 5, von: '17:30', bis: '19:00', ort: 'Kunstrasen', raum: '1' }, { team: 'FF14', name: 'Juniorinnen FF14', tag: 5, von: '17:30', bis: '19:00', ort: 'Kunstrasen', raum: '2' }, { team: 'H1', name: '1. Mannschaft (2. Liga)', tag: 4, von: '19:00', bis: '20:30', ort: 'Kunstrasen' }] }] }) }));
     await kontext.route('https://sudpqpimuisvokekmdoz.supabase.co/functions/**', r => {
-      const kopf = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, a = { team: 'FF14', datum: '2027-01-08', von: '17:30', bis: '19:00', dabei: ['Lea', 'Mia K.', 'Mia L.'], verfuegbar: [], abgemeldet: ['Nora'], offen: ['Zoe'], weitere: 0, staff: 1 };
+      const kopf = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, a = { team: 'FF14', datum: '2027-01-08', von: '17:30', bis: '19:00', dabei: ['Lea', 'Mia K.', 'Mia L.'], verfuegbar: [], abgemeldet: ['Nora'], offen: ['Zoe'], weitere: 0, staff: 2 };
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: kopf });
       const gut = r.request().headers()['x-zugang'] === `fcf_${'a1'.repeat(32)}`; return r.fulfill({ status: gut ? 200 : 401, headers: kopf, contentType: 'application/json', body: JSON.stringify(gut ? { trainings: [a] } : {}) });
     });
@@ -428,10 +428,11 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await anmelden(s); await mehr(); await code('falsch'); await verbinden(); await s.getByText('Das ist kein Code').waitFor(); assert.equal(db.verein_zugang.length, 0); await bild(s, 'anmeldung-mehr', true);
     await code(`fcf_${'b'.repeat(64)}`); await verbinden(); await s.getByText('Der Code gilt nicht mehr').waitFor(); await s.getByRole('button', { name: 'Entfernen' }).last().click(); await s.getByRole('button', { name: 'Wirklich entfernen?' }).click(); db.verein_zugang.length = 0;
     await code(`fcf_${'a1'.repeat(32)}`); await verbinden(); await s.getByText('Verbunden. 1 Trainings gefunden.').waitFor();
-    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Freitag, 8. Januar, 1 noch zu planen' }).click(); await s.getByText('3 kommen · 1 abgemeldet · 1 offen').click(); await s.getByText('Dabei: Lea, Mia K., Mia L.').waitFor(); await bild(s, 'anmeldung-start');
+    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Freitag, 8. Januar, 1 noch zu planen' }).click(); await s.getByText('3 kommen · 1 abgemeldet · 1 offen · 2 Trainer').click(); await s.getByText('Dabei: Lea, Mia K., Mia L.').waitFor(); await bild(s, 'anmeldung-start');
     await s.getByRole('button', { name: 'Training planen' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor(); assert.equal(db.trainings.at(-1).anzahl, 3);
     await s.getByLabel('Anzahl Personen').fill('12'); await s.getByLabel('Anzahl Personen').blur(); await s.getByRole('button', { name: 'Mit 3 Personen planen' }).click(); assert.equal(await s.getByLabel('Anzahl Personen').inputValue(), '3'); await bild(s, 'anmeldung-planen');
     await s.clock.runFor(3000); await s.locator('.speicher').getByText('Gespeichert.').waitFor();
+    await s.evaluate(id => { location.hash = `umbau/${id}`; }, db.trainings.at(-1).id); await s.getByRole('button', { name: '2 Trainer sind angemeldet', pressed: true }).waitFor(); await s.getByRole('button', { name: '¼ Platz' }).click(); await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.trainings.at(-1).platz.trainer, undefined, 'folgt der Anmeldung');
     assert.ok(!await s.evaluate(async () => { let t = JSON.stringify(localStorage); for (const n of await caches.keys()) { const c = await caches.open(n); for (const k of await c.keys()) t += await (await c.match(k)).text(); } return /Mia K|fcf_a1/.test(t); }), 'Namen und Code bleiben nicht auf dem Gerät');
   });
   await lauf('Claude verbinden und trennen', plan(), async (s, anfragen) => {
@@ -466,6 +467,19 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await knopf('Nächster Teil').click(); await s.getByRole('link', { name: 'Zum Rückblick' }).click(); await s.getByRole('heading', { name: 'Wie war es?' }).waitFor();
     await s.getByRole('group', { name: /Rondo/ }).getByRole('button', { name: '5 Sterne' }).click(); await s.getByText('Gespeichert.').waitFor(); assert.equal(anfragen.filter(a => a[0].endsWith('/bewertungen') && a[2] === 'POST').at(-1)[1].sterne, 5);
     await s.getByLabel('Rückblick, nur für dich').fill('Mehr Bälle'); await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); await bild(s, 'rueckblick'); assert.equal(db.trainings[0].rueckblick, 'Mehr Bälle');
+  });
+  const fuerUmbau = plan(), ecken = [['f', 0, 0, 20, 15], ['k', 0, 0, 'e'], ['k', 20, 0, 'e'], ['k', 0, 15, 'e'], ['k', 20, 15, 'e']];
+  Object.assign(fuerUmbau.uebungen.find(u => u.id === 'a'), { aufbau: { b: 20, h: 15, p: 4, e: [...ecken, ['m', 0, 7, 'l'], ['m', 20, 7, 'r'], ['p', 5, 5, 'r', 1]] } }); Object.assign(fuerUmbau.uebungen.find(u => u.id === 'c'), { aufbau: { b: 30, h: 20, p: 8, e: [['k', 10, 5, ''], ['k', 20, 5, 'y'], ['g', 30, 10, 'r']] } });
+  Object.assign(fuerUmbau.trainings[0], { anzahl: 16, platz: null }); Object.assign(fuerUmbau.training_teile.find(x => x.id === 'p3'), { block: 'h2', minuten: 20 });
+  await lauf('Umbau planen', fuerUmbau, async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Umbau' }).click(); await s.getByRole('heading', { name: 'Vor dem Training aufbauen' }).waitFor(); await bild(s, 'umbau', true);
+    await s.getByText('Teller').first().waitFor(); await s.getByRole('button', { name: 'Ganzer Platz' }).click(); await s.getByText('Kein Umbau nötig.').waitFor();
+    await s.locator('.umbauliste button').nth(2).click(); await s.getByText('Pylonentore statt Minitore').waitFor(); await s.getByText('4 Felder, 20 × 15 m, je 4 Personen').waitFor();
+    await s.locator('.umbauliste button').nth(3).click(); await s.getByText('8 Personen').waitFor(); await s.getByRole('button', { name: '2 Trainer' }).click(); assert.equal(await s.getByText('Zweite Gruppe').count(), 0, 'geht auf');
+    assert.match(await s.evaluate(() => { trainingVon('t1').anzahl = 13; const q = umbauPlan('t1').phasen.find(x => x.x.id === 'p3').bloecke; trainingVon('t1').anzahl = 16; return q.map(x => `${x.D.p}${x.zweite ? ' zweite' : ''}`).join(); }), /^8,5 zweite$/);
+    await s.getByRole('button', { name: 'Zwei Gruppen' }).click(); await s.locator('.umbauliste button').nth(2).click(); await s.getByText('wechseln sie.').waitFor(); await bild(s, 'umbau-gruppen', true);
+    await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual(db.trainings[0].platz, { teil: 'ganz', zaun: 'kurz', tore: 4, mini: 4, trainer: 2, gruppen: true });
+    await s.evaluate(() => { location.hash = 'platz/t1'; }); await s.getByRole('button', { name: 'Nächster Teil' }).click(); await s.getByText('Gruppe 1 ist hier').waitFor(); await s.getByRole('button', { name: 'Nächster Teil' }).click(); await s.getByText('Gruppen wechseln.').waitFor();
   });
   await lauf('Speichern ohne Verbindung holt nach', plan(), async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Ändern' }).click(); await s.getByText('Thema, Datum und Ziele').click();
