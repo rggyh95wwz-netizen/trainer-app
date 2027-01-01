@@ -208,6 +208,13 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.reload(); await link.waitFor(); assert.equal(await start.inputValue(), '1:05'); await start.fill(''); assert.equal(await link.getAttribute('href'), 'https://youtu.be/abcdefghijk?rel=0');
     await zuUebungen(s); await s.locator('.karte', { hasText: 'Anderes' }).click(); await s.getByRole('link', { name: 'Video ansehen' }).waitFor(); assert.equal(await s.getByRole('button', { name: 'Video abspielen' }).count(), 0, 'Fremde Adresse bleibt ein Link');
   });
+  await lauf('Nach Video filtern', { person: inhaber, uebungen: [...mitVideo(), uebung('e', { titel: 'Extern', video: 'https://youtu.be/abcdefghijk', video_extern: true }), uebung('k', { titel: 'Planke', skizzen: ['bibliothek/clip-1.webp', 'bibliothek/1.svg'], video: 'https://youtu.be/abcdefghijk' }), uebung('n', { titel: 'Nichts' })], quellen: quellen() }, async s => {
+    await anmelden(s); await zuUebungen(s); await s.getByText('Filter', { exact: true }).click(); const titel = async v => { await s.getByLabel('Video', { exact: true }).selectOption(v); return (await s.locator('.karte strong').allInnerTexts()).sort(); };
+    assert.deepEqual(await titel('mit'), ['Anderes', 'Extern', 'Planke', 'Rondo']); await bild(s, 'video-filter');
+    assert.deepEqual(await s.locator('.karte').evaluateAll(k => k.map(x => `${x.querySelector('strong').textContent}:${x.querySelector('.videozeichen').textContent}`).sort()), ['Anderes:Link', 'Extern:YouTube', 'Planke:Clip', 'Rondo:Video']);
+    assert.deepEqual(await titel('clip'), ['Planke']); assert.deepEqual(await titel('app'), ['Rondo']); assert.deepEqual(await titel('link'), ['Anderes', 'Extern']); assert.deepEqual(await titel('ohne'), ['Nichts']); assert.equal(await s.locator('.videozeichen').count(), 0);
+    await s.getByRole('button', { name: 'leeren' }).click(); assert.equal(await s.getByLabel('Video', { exact: true }).inputValue(), '');
+  });
   await lauf('Video für Trainer ohne Knöpfe', { person: { ...inhaber, rolle: 'trainer' }, uebungen: mitVideo({ video_ab: 3 }), quellen: quellen() }, async s => {
     await s.context().route('https://www.youtube-nocookie.com/**', r => r.fulfill({ contentType: 'text/html', body: nachbau }));
     await anmelden(s); await zuUebungen(s); await s.locator('.karte', { hasText: 'Rondo' }).click(); await s.getByRole('button', { name: 'Video abspielen' }).click();
