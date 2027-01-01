@@ -5,6 +5,7 @@
    videos: { 'id der Übung': { video, ab, bis, extern } oder null }: Video neu setzen oder wegnehmen. Ein selbst gewählter Ausschnitt desselben Videos bleibt.
    kommentare: { 'id der Übung': 'https://…' }: Video, in dem Trainer über die Übung sprechen. Ein vorhandenes bleibt.
    texte: { 'id der Übung': { titel, beschreibung, organisation, coaching, variationen } }: Texte neu setzen, zum Beispiel nach dem Zusammenlegen. Felder, die fehlen, bleiben.
+   varianten: { 'id der Übung': [{ titel, spieler, tore, a, b, feld, skizzen }] }: Spielerzahl und Torart als Baukasten, siehe varianten.js.
    doppelt: { 'alte id': 'neue id' }: Der doppelte Eintrag kommt weg. In Trainings bleibt sein Titel stehen. Trainings, Sterne, Favoriten und Notiz des Inhabers ziehen zur neuen Übung um. Die von anderen Personen nicht: nur brauchen, solange niemand sonst dabei ist.
    Sonst bleibt unverändert, was es schon gibt. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
 const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
@@ -30,7 +31,7 @@ async function einlesen(datei, melde) {
   if (d?.format !== 'trainer-app-uebungen-1' || !Array.isArray(d.uebungen) || !Array.isArray(d.quellen)) throw new Error('Diese Datei passt nicht.');
   const skizzen = d.skizzen || {}, da = await vorhandeneSkizzen();
   const bilder = Object.entries(d.bilder || {});
-  const verwendet = new Set([...d.uebungen.flatMap(u => u.skizzen || []), ...bilder.flatMap(([, b]) => b.vorne || [])]);
+  const verwendet = new Set([...d.uebungen.flatMap(u => u.skizzen || []), ...bilder.flatMap(([, b]) => b.vorne || []), ...Object.values(d.varianten || {}).flat().flatMap(v => v.skizzen || [])]);
   for (const p of verwendet) if (!da.has(p) && !skizzen[p] || !/^bibliothek\/[\w.-]+$/.test(p)) throw new Error('In der Datei fehlen Skizzen.');
   const offen = [...verwendet].filter(p => !da.has(p)), total = offen.length;
   let fertig = 0;
@@ -68,8 +69,8 @@ async function einlesen(datei, melde) {
     }
   }
   const ok = ({ data, error }, leer) => { if (error || !leer && !data.length) throw error || new Error('nicht gespeichert'); return data; };
-  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), kommentare = Object.entries(d.kommentare || {}), texte = Object.entries(d.texte || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
-  if (videos.length || doppelt.length || kommentare.length || texte.length) {
+  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), kommentare = Object.entries(d.kommentare || {}), texte = Object.entries(d.texte || {}), varianten = Object.entries(d.varianten || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
+  if (videos.length || doppelt.length || kommentare.length || texte.length || varianten.length) {
     const da = new Map((await alle('uebungen', 'id, person, titel, video, video_ab, video_bis, video_extern, video_kommentar', 'id')).filter(u => !u.person).map(u => [u.id, u]));
     for (const [id, v] of videos) {
       const u = da.get(id); if (!u) continue;
@@ -87,6 +88,11 @@ async function einlesen(datei, melde) {
       if (!da.has(id)) continue;
       ok(await db.from('uebungen').update(Object.fromEntries(['titel', 'beschreibung', 'organisation', 'coaching', 'variationen'].filter(f => typeof neu[f] === 'string').map(f => [f, neu[f]]))).eq('id', id).select('id'));
       if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde(`Texte: ${++t} von ${texte.length}`);
+    }
+    for (const [id, liste] of varianten) {
+      if (!da.has(id)) continue;
+      ok(await db.from('uebungen').update({ varianten: liste }).eq('id', id).select('id'));
+      if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde('Varianten werden gespeichert …');
     }
     const weniger = doppelt.filter(([alt, neu]) => da.has(alt) && da.has(neu) && alt !== neu), benutzt = new Set(weniger.length ? (await alle('training_teile', 'id, uebung_id', 'id')).map(x => x.uebung_id) : []);
     const wertungen = new Map(doppelt.length ? (await alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id')).map(w => [w.uebung_id, w]) : []);

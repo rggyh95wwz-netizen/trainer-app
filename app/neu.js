@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 22, datum: '2027-01-01', titel: 'Spielideen als Baukasten', punkte: ['Eine Spielidee hat jetzt Varianten: Tippe Spielerzahl und Tore an, dann wechseln Skizze und Feldgrösse.', 'Beim Planen schlägt die App die Spielerzahl vor, die zu deiner Anzahl Personen passt.', '«Nur 12 da» passt die Spielerzahl an, die Spielidee bleibt.', 'Neuer Filter «Spielerzahl» in der Übersicht.'] },
   { pr: 21, datum: '2027-01-01', titel: 'Weniger, dafür klarere Übungen', punkte: ['Beim Einlesen lassen sich sehr ähnliche Übungen zu einer zusammenlegen. Spielerzahl, Feld und Tore stehen dann als Varianten darin.', 'In deinen Trainings bleibt der bisherige Titel stehen, zum Beispiel «3 gegen 3 auf Minitore».'] },
   { pr: 20, datum: '2027-01-01', titel: 'Übung und Kommentar getrennt', punkte: ['Das Video oben zeigt nur noch die Übung selbst.', 'Sprechen Trainer über die Übung, steht dieses Video weiter unten bei «Kommentar der Trainer». Es läuft mit Ton.', 'Beide Links kannst du bei «Übung ändern» eintragen.'] },
   { pr: 19, datum: '2027-01-01', titel: 'Videos am richtigen Ort', punkte: ['Beim Einlesen können Videos zur passenden Übung mit Beschreibung und Skizze wechseln.', 'Doppelte Einträge werden zusammengelegt. Trainings, Sterne, Favoriten und Notizen ziehen mit um.'] },

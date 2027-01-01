@@ -35,13 +35,16 @@ function kurzhilfe(id, satz, gezeigt = new Set()) {
     if (t.vorlage) return { nein: 'Eine Vorlage hat keine Anzahl Personen. Sag es beim Training selbst.' };
     const weg = /fehl|krank|abgemeldet|weniger|komm\w* nicht|nicht \w*komm/.test(text), neu = Math.min(40, Math.max(2, weg ? p - n : /dazu|mehr/.test(text) ? p + n : n));
     if (neu === t.anzahl) return { nein: `Mit ${neu} Personen ist schon gerechnet.` };
-    const tausch = new Map(), ohne = new Set(teile.map(x => x.uebung_id)), zeilen = [['Personen', t.anzahl ? `${t.anzahl} auf ${neu}` : String(neu)]];
+    const tausch = new Map(), groesse = new Map(), ohne = new Set(teile.map(x => x.uebung_id)), zeilen = [['Personen', t.anzahl ? `${t.anzahl} auf ${neu}` : String(neu)]];
     for (const x of teile) {
-      const u = uebungVon(x), A = aufteilen(tafelAngabe(u), neu); if (!A || A.art === 'kreis') continue;
+      /* Eine Spielidee bleibt, nur die Spielerzahl passt sich an. */
+      const idee = uebungVon(x), bisher = varianteVon(idee, x.titel), v = !x.titel || bisher ? passendeVariante(idee, neu, bisher) : null;
+      if (v) { groesse.set(x, v.titel); zeilen.push([nennen(x), `${v.spieler}, ${felderText(aufteilen({ art: 'spiel', a: v.a, b: v.b }, neu), '')}`]); continue; }
+      const u = uebungImTeil(x), A = aufteilen(tafelAngabe(u), neu); if (!A || A.art === 'kreis') continue;
       const q = passtSchlecht(A, neu) ? aehnliche(x, neu, ohne).find(q => { const B = aufteilen(tafelAngabe(q), neu); return B && !passtSchlecht(B, neu); }) : null;
       if (q) { tausch.set(x, q); ohne.add(q.id); zeilen.push(statt(x, q)); } else zeilen.push([nennen(x), felderText(A, '')]);
     }
-    return { titel: `Angepasst auf ${neu} Personen`, zeilen, tun: () => { aendere('trainings', t, { anzahl: neu }); tausch.forEach((q, x) => einsetzen(x, q)); return [...tausch.keys()]; } };
+    return { titel: `Angepasst auf ${neu} Personen`, zeilen, tun: () => { aendere('trainings', t, { anzahl: neu }); tausch.forEach((q, x) => einsetzen(x, q)); groesse.forEach((titel, x) => { if (x.titel !== titel) aendere('training_teile', x, { titel }); }); return [...tausch.keys(), ...groesse.keys()]; } };
   }
   if (/spiel/.test(text) && /mehr|länger/.test(text)) {
     const sp = spielTeil(id), plan = sp && verteilt(id, -10, sp.id); if (!plan) return { nein: sp ? 'Mehr Spiel geht nur, wenn ein Teil wegfällt.' : 'In diesem Training gibt es noch kein Spiel.' };

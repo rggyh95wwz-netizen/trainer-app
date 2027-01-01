@@ -138,7 +138,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   });
 
   /* Übungen */
-  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, video_ab: null, video_bis: null, video_extern: false, video_kommentar: null, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
+  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, video_ab: null, video_bis: null, video_extern: false, video_kommentar: null, varianten: [], gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
   const viele = () => [
     uebung('a', { titel: 'Rondo 1 gegen 1 <img src=x onerror=alert(1)>', teil: 'sf', fokus: 'TA', skizzen: ['bibliothek/a.svg', 'bibliothek/b.svg'], beschreibung: 'Zeile eins\nZeile zwei', coaching: 'Kopf hoch\nTempo', video: 'https://video.test/1' }),
     uebung('b', { titel: 'Grosses Spiel 11 gegen 11', quelle: 'w' }), uebung('c', { titel: 'Pässe in die Tiefe', beschreibung: 'Danach 1:1 auf das Tor' }),
@@ -371,6 +371,22 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.goto(`${adresse}#erfassen/b`); await s.getByLabel('Aufstellung').selectOption('lauf'); await s.getByLabel('Gruppe oder Team A').fill('5'); await s.getByText('mit 14 Personen aus: 2 Bahnen').waitFor(); await s.getByLabel('Material pro Feld').fill('5 Stangen'); await bild(s, 'tafel-angaben', true);
     await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual([db.uebungen[1].aufstellung, db.uebungen[1].gruppe_a, db.uebungen[1].material], ['lauf', 5, '5 Stangen']);
     await s.goto(`${adresse}#einpacken/t1`); await s.getByRole('button', { name: '15 Stangen' }).waitFor();
+  });
+  await lauf('Varianten einer Spielidee', (() => {
+    const p = plan(), v = (n, tore, bild) => ({ titel: `${n} gegen ${n} auf ${tore}`, spieler: `${n} gegen ${n}`, tore, a: n, b: n, feld: `F und E: ${n * 5} × 15 m`, skizzen: [bild] });
+    p.uebungen.push(uebung('idee', { titel: 'Freies Spiel', teil: 'sf', skizzen: ['bibliothek/v3.jpg'], varianten: [v(2, 'Tore', 'bibliothek/v2.jpg'), v(3, 'Tore', 'bibliothek/v3.jpg'), v(3, 'Minitore', 'bibliothek/v3m.jpg'), v(4, 'Minitore', 'bibliothek/v4m.jpg')] }));
+    return p; })(), async (s, anfragen, db) => {
+    await anmelden(s); await zuUebungen(s); await s.evaluate(() => { location.hash = 'uebung/idee'; }); const knopf = n => s.getByRole('button', { name: n, exact: true });
+    await s.getByRole('heading', { name: 'Freies Spiel' }).waitFor(); assert.equal(await knopf('3 gegen 3').getAttribute('aria-pressed'), 'true'); await bild(s, 'variante', true);
+    await knopf('4 gegen 4').click(); await s.getByText('20 × 15 m').waitFor(); assert.equal(await knopf('Minitore').getAttribute('aria-pressed'), 'true', 'Tore wechseln mit'); assert.equal(await s.locator('.skizzen img').count(), 1);
+    await knopf('Tore').click(); await s.getByText('10 × 15 m').waitFor(); assert.equal(await knopf('2 gegen 2').getAttribute('aria-pressed'), 'true');
+    await s.evaluate(() => { const x = bib.roh.teile.find(y => meins(trainingVon(y.training_id)) && !trainingVon(y.training_id).vorlage); trainingVon(x.training_id).anzahl = 12; window.teil = x.id; location.hash = `planen/${x.training_id}/${x.id}/idee`; });
+    await knopf('Diese Übung nehmen').waitFor(); assert.equal(await knopf('3 gegen 3').getAttribute('aria-pressed'), 'true', '12 Personen: 3 gegen 3');
+    await knopf('Minitore').click(); await knopf('Diese Übung nehmen').click(); await s.waitForFunction(() => bib.roh.teile.find(y => y.id === window.teil).titel === '3 gegen 3 auf Minitore');
+    assert.deepEqual(await s.evaluate(() => { const x = bib.roh.teile.find(y => y.id === window.teil); return [uebungImTeil(x).skizzen, tafelAngabe(uebungImTeil(x)).a]; }), [['bibliothek/v3m.jpg'], 3]);
+    await knopf('4 gegen 4').first().click(); await s.waitForFunction(() => bib.roh.teile.find(y => y.id === window.teil).titel === '4 gegen 4 auf Minitore'); await bild(s, 'variante-planen', true);
+    for (let i = 0; i < 40 && !db.training_teile.some(x => x.titel === '4 gegen 4 auf Minitore'); i++) await s.waitForTimeout(50);
+    assert(db.training_teile.some(x => x.titel === '4 gegen 4 auf Minitore'), 'gespeichert');
   });
   await lauf('Kurzhilfe beim Planen', (() => { const p = plan(); p.uebungen.push(uebung('d', { titel: '5 gegen 5 auf Tore' }), uebung('e', { titel: 'Passen zu zweit', aufstellung: 'gruppe', gruppe_a: 2 }), uebung('f', { titel: 'Rondo klein', teil: 'sf' })); p.uebungen[2].titel = '4 gegen 2 im Quadrat'; p.trainings[0].anzahl = 12; p.training_teile.splice(1, 0, teil('p5', 't1', 2, 'sp', 30, { uebung_id: 'd' })); p.training_teile.slice(0, 5).forEach((x, i) => { x.pos = i + 1; }); return p; })(), async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Ändern' }).click(); const feld = s.getByLabel('Was ist anders?'), karte = s.getByRole('region', { name: 'Vorschlag' }), frage = async t => { await feld.fill(t); await feld.press('Enter'); }, ja = () => s.getByRole('button', { name: 'Übernehmen' }).click();

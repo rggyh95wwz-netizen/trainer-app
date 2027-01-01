@@ -78,9 +78,9 @@ function vorschlaege(id) {
   return liste;
 }
 
-function setzeUebung(x, uebungId) {
+function setzeUebung(x, uebungId, titel = passendeVariante(bib.nachId.get(uebungId), trainingVon(x.training_id).anzahl)?.titel || '') {
   standMerken(x.training_id);
-  aendere('training_teile', x, { uebung_id: uebungId, titel: '', organisation: null, beschreibung: null, coaching: null, variationen: null });
+  aendere('training_teile', x, { uebung_id: uebungId, titel, organisation: null, beschreibung: null, coaching: null, variationen: null });
 }
 /* Übung für einen Teil auswählen: Liste, dann Ansicht mit «Diese Übung nehmen». */
 function planenOderWaehlen(id, teilId, uebungId) {
@@ -89,8 +89,8 @@ function planenOderWaehlen(id, teilId, uebungId) {
   bauFuer(id).an = teilId;
   const liste = `#planen/${id}/${teilId}`;
   if (!uebungId) return breit.matches ? planen(id) : listeZeigen({ zurueck: `#planen/${id}`, wohin: `${liste}/` });
-  if (uebungId === x.uebung_id) return uebungZeigen(uebungId, { zurueck: `#planen/${id}`, name: 'Training' });
-  uebungZeigen(uebungId, { zurueck: liste, nehmen: () => { setzeUebung(x, uebungId); filter = { ...LEER }; location.hash = `planen/${id}`; } });
+  if (uebungId === x.uebung_id) return uebungZeigen(uebungId, { zurueck: `#planen/${id}`, name: 'Training', titel: x.titel });
+  uebungZeigen(uebungId, { zurueck: liste, personen: trainingVon(id).anzahl, nehmen: titel => { setzeUebung(x, uebungId, titel); filter = { ...LEER }; location.hash = `planen/${id}`; } });
 }
 
 const zahl = (feld, von, bis) => { const n = parseInt(feld.value, 10); return Number.isNaN(n) ? null : Math.min(bis, Math.max(von, n)); };
@@ -164,6 +164,7 @@ function planen(id) {
       el('div', { class: 'reihe' }, k('minus', 'Eine Minute weniger', min(-1)), k('plus', 'Eine Minute mehr', min(1)), k('hoch', 'Nach oben', () => schieben(x, -1)), k('runter', 'Nach unten', () => schieben(x, 1)),
         gross ? null : el('button', { type: 'button', class: 'tauschen', onclick: () => { waehle(x); plaetze.delete(`#planen/${id}/${n}`); location.hash = `planen/${id}/${n}`; } }, u ? 'Tauschen' : 'Übung wählen')),
       x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null,
+      variantenFeld(u, varianteVon(u, x.titel), v => { standMerken(id); aendere('training_teile', x, { titel: v.titel }); malen(); }),
       el('details', { open: b.anpassen === n, ontoggle: e => { if (e.target.open) b.anpassen = n; else if (b.anpassen === n) b.anpassen = null; } }, el('summary', {}, 'Anpassen'),
         u ? el('p', { class: 'zeile' }, el('a', { class: 'verweis', href: `#planen/${id}/${n}/${encodeURIComponent(u.id)}` }, 'Übung ansehen'), el('a', { class: 'verweis', href: `#tafel/${id}/${n}` }, 'Aufstellen')) : null,
         beschriftet(`min-${n}`, 'Minuten', minuten), el('p', { class: 'leise' }, 'Mit 0 Minuten gehört der Teil zum Teil davor, zum Beispiel ein zweites Feld.'),
