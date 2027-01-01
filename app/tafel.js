@@ -1,5 +1,5 @@
 'use strict';
-/* Taktiktafel: teilt die Personen auf Felder auf, zeichnet sie und zählt das Material. Rechnet ohne Netz und ohne KI. */
+/* Aufstellen (im Code «Tafel»): teilt die Personen auf Felder auf, zeichnet sie und zählt das Material. Rechnet ohne Netz und ohne KI. */
 const AUFSTELLUNG = { spiel: 'Spiel auf Tore', gegen: 'Gegeneinander, kleines Feld', ring: 'Aussen und innen (Rondo)', gruppe: 'Kleine Gruppen', lauf: 'Bahnen hintereinander', kreis: 'Alle zusammen' };
 const tafelWahl = new Map();   // Angaben zu Übungen, die man nicht selbst ändern darf. Gelten, solange die App offen ist.
 
@@ -78,7 +78,7 @@ const anzahlFuer = t => t.anzahl || bib.roh.trainings.filter(x => !x.vorlage && 
 let tafelLokal = null;   // Anzahl ohne Netz oder in fremden Vorlagen: { id, p }
 function tafel(id, teilId) {
   const t = trainingVon(id), teile = t ? teileVon(id) : [];
-  if (!teile.length) return zeige(kopf('Taktiktafel', '#', 'Trainings'), el('p', {}, 'Dieses Training hat noch keine Teile.'));
+  if (!teile.length) return zeige(kopf('Aufstellen', '#', 'Trainings'), el('p', {}, 'Dieses Training hat noch keine Teile.'));
   const i = Math.max(0, teile.findIndex(x => x.id === teilId)), x = teile[i], u = uebungVon(x), aendern = darfAendern() && meins(t);
   const p = !aendern && tafelLokal?.id === id ? tafelLokal.p : anzahlFuer(t), angabe = tafelAngabe(u), A = aufteilen(angabe, p), text = felderText(A, u?.feld);
   const neu = fokus => { tafel(id, x.id); $(fokus)?.focus({ preventScroll: true }); };
@@ -90,10 +90,10 @@ function tafel(id, teilId) {
     el('div', { class: 'personen', role: 'group', 'aria-label': 'Anzahl Personen' }, el('button', { type: 'button', class: 'viereck', id: 'p-weniger', 'aria-label': 'Eine Person weniger', onclick: () => setze(p - 1, '#p-weniger') }, icon('minus')),
       el('p', { role: 'status' }, el('strong', {}, String(p)), ' Personen'), el('button', { type: 'button', class: 'viereck', id: 'p-mehr', 'aria-label': 'Eine Person mehr', onclick: () => setze(p + 1, '#p-mehr') }, icon('plus'))),
     A ? el('p', { class: 'mittel', id: 'tafel-text', tabindex: '-1', role: 'status' }, text) : null, A ? tafelBild(A, text) : null,
-    A && !x.minuten && i ? el('p', { class: 'leise' }, 'Dieser Teil läuft zusammen mit dem Teil davor. Die Tafel rechnet hier trotzdem mit allen.') : null,
+    A && !x.minuten && i ? el('p', { class: 'leise' }, 'Dieser Teil läuft zusammen mit dem Teil davor. Die App rechnet hier trotzdem mit allen.') : null,
     material.length ? el('p', {}, el('strong', {}, 'Material: '), material.join(', ')) : null,
     A && angabe.geschaetzt ? el('p', { class: 'leise' }, 'Aus dem Titel geschätzt. ', darfUebung(u) ? el('a', { href: `#erfassen/${encodeURIComponent(u.id)}` }, 'Angaben ergänzen') : null) : null,
-    !u ? el('p', {}, teilTitel(x) ? 'Dieser Teil hat keine Übung aus der Sammlung. Darum gibt es hier keine Tafel.' : 'Für diesen Teil ist noch keine Übung gewählt.') : null,
+    !u ? el('p', {}, teilTitel(x) ? 'Dieser Teil hat keine Übung aus der Sammlung. Darum gibt es hier keinen Aufbau.' : 'Für diesen Teil ist noch keine Übung gewählt.') : null,
     u && !A ? el('section', { class: 'kasten' }, el('h2', {}, 'Wie viele spielen zusammen?'), el('p', { class: 'leise' }, 'Tippe an, was auf einem Feld passiert. Die App merkt es sich für diese Übung.'),
       el('div', { class: 'vorschlaege' }, ...[['1 gegen 1', 'gegen', 1, 1], ['2 gegen 2', 'gegen', 2, 2], ['3 gegen 3', 'spiel', 3, 3], ['4 gegen 4', 'spiel', 4, 4], ['4 gegen 2', 'ring', 4, 2], ['Zu zweit', 'gruppe', 2], ['Zu viert', 'gruppe', 4], ['Bahnen zu viert', 'lauf', 4], ['Alle zusammen', 'kreis']].map(([name, ...w]) => el('button', { type: 'button', class: 'chip', onclick: () => wahl(...w) }, name)))) : null,
     u?.skizzen.length && !A ? el('div', { class: 'skizzen' }, skizze(u.skizzen[0], `Skizze zu ${u.titel}`)) : null, speicherStatus(),
@@ -109,5 +109,5 @@ function tafelFeld(u, setze) {
   const a = zahlFeld('gruppe_a', 1), b = zahlFeld('gruppe_b', 0), gruppen = el('div', { class: 'paar' }, beschriftet('e-gruppe_a', 'Gruppe oder Team A', a), beschriftet('e-gruppe_b', 'Team B oder innen', b));
   const material = el('input', { type: 'text', maxlength: 2000, autocomplete: 'off', placeholder: '4 Hütchen, 2 Minitore', oninput: () => setze({ material: material.value }) }); material.value = u.material || '';
   malen();
-  return el('details', { class: 'kasten tafelfeld', open: !!(u.aufstellung || u.gruppe_a) }, el('summary', {}, 'Für die Taktiktafel'), el('div', { class: 'felder' }, beschriftet('e-aufstellung', 'Aufstellung', art), gruppen, el('p', { class: 'leise' }, 'Personen auf einem Feld.'), beschriftet('e-material', 'Material pro Feld', material), bild));
+  return el('details', { class: 'kasten tafelfeld', open: !!(u.aufstellung || u.gruppe_a) }, el('summary', {}, 'Zum Aufstellen'), el('div', { class: 'felder' }, beschriftet('e-aufstellung', 'Aufstellung', art), gruppen, el('p', { class: 'leise' }, 'Personen auf einem Feld.'), beschriftet('e-material', 'Material pro Feld', material), bild));
 }
