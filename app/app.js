@@ -24,10 +24,10 @@ const meldung = text => el('p', { class: 'meldung', role: 'alert' }, text);
 
 const konfig = window.KONFIG[window.UMGEBUNG];
 $('#testband').hidden = window.UMGEBUNG !== 'test';
-$('#version').textContent = `Version ${window.VERSION}`;
+fuss(false);
 
 const db = konfig.url && window.supabase.createClient(konfig.url, konfig.schluessel, {
-  auth: { storageKey: `trainer-app-${window.UMGEBUNG}` },
+  auth: { storageKey: `trainer-app-${window.UMGEBUNG}`, experimental: { passkey: true } },
 });
 
 function fehlertext(e) {
@@ -39,8 +39,9 @@ function fehlertext(e) {
 
 function anmeldung(hinweis) {
   const mail = el('input', { id: 'mail', type: 'email', autocomplete: 'email', required: true });
-  const knopf = el('button', { type: 'submit' }, 'Code anfordern');
-  zeige(el('h1', {}, 'Trainer-App'), hinweis ? meldung(hinweis) : null,
+  const knopf = el('button', { type: 'submit', class: kannPasskey() ? 'zweit' : null }, 'Code anfordern');
+  const schnell = passkeyAnmelden();
+  zeige(el('h1', {}, 'Trainer-App'), hinweis ? meldung(hinweis) : null, schnell, schnell ? el('p', { class: 'leise' }, 'Oder mit einem Code per E-Mail:') : null,
     el('form', { onsubmit: async ev => {
       ev.preventDefault(); knopf.disabled = true;
       const adresse = mail.value.trim().toLowerCase();
@@ -50,7 +51,7 @@ function anmeldung(hinweis) {
       codeEingabe(adresse);
     } }, el('label', { for: 'mail' }, 'E-Mail-Adresse'), mail, knopf),
     el('p', { class: 'leise' }, 'Zugang haben nur eingeladene Personen.'));
-  mail.focus();
+  if (!schnell) mail.focus();
 }
 
 function codeEingabe(adresse, hinweis) {
@@ -93,7 +94,7 @@ async function start(sitzung) {
     const { data: ich, error } = await db.from('personen').select('name, rolle, aktiv').eq('id', sitzung.user.id).maybeSingle();
     if (error) throw error;
     if (nr !== lauf) return;
-    if (!ich || !ich.aktiv) { bib = null; band(); $('#leiste').hidden = true; await vergessen(); return zeige(el('h1', {}, 'Kein Zugang'), el('p', {}, 'Diese Adresse ist nicht eingeladen oder wurde gesperrt.'), el('button', { type: 'button', onclick: abmelden }, 'Abmelden')); }
+    if (!ich || !ich.aktiv) { bib = null; band(); fuss(false); $('#leiste').hidden = true; await vergessen(); return zeige(el('h1', {}, 'Kein Zugang'), el('p', {}, 'Diese Adresse ist nicht eingeladen oder wurde gesperrt.'), el('button', { type: 'button', onclick: abmelden }, 'Abmelden')); }
     const roh = await datenHolen({ ...ich, id: sitzung.user.id });
     if (nr !== lauf || offen.size || laeuft) return;
     const erst = !bib || bib.ohneNetz; geladen = Date.now();
@@ -128,13 +129,13 @@ function leiste(ort) {
 
 const breit = matchMedia('(min-width: 64rem)');
 breit.addEventListener('change', () => { if (bib && /^#(planen|platz)/.test(location.hash)) seite(); });
-const SEITEN = { uebungen: () => listeZeigen(), uebung: a => uebungZeigen(a), mehr: () => mehrZeigen(), alle: () => trainingsListe(), vorlagen: () => vorlagenListe(), training: a => trainingZeigen(a),
+const SEITEN = { uebungen: () => listeZeigen(), uebung: a => uebungZeigen(a), mehr: () => mehrZeigen(), neu: () => neuZeigen(), alle: () => trainingsListe(), vorlagen: () => vorlagenListe(), training: a => trainingZeigen(a),
   platz: a => platz(a), einpacken: a => einpacken(a), rueckblick: a => rueckblick(a), planen: (a, b, c) => planenOderWaehlen(a, b, c) };
 const plaetze = new Map();   // Stelle, an der man in einer Liste war
 function seite() {
   if (!bib) return;
   const [ort, a, b, c] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } }), bekannt = Object.hasOwn(SEITEN, ort) ? ort : '';
-  document.body.className = `drin ort-${bekannt || 'start'}`; band(); leiste(bekannt);
+  document.body.className = `drin ort-${bekannt || 'start'}`; band(); leiste(bekannt); fuss(true);
   if (ort !== 'platz') platzEnde();
   const t = a && trainingVon(a); if (t && !t.vorlage) zuTag(t.datum);   // zurück am Start steht dieser Tag
   if (bekannt) SEITEN[bekannt](a, b, c); else startSeite();

@@ -3,6 +3,7 @@
 - Dieses Repo soll öffentlich werden: keine Übungsinhalte, keine Personendaten, keine Schlüssel. Inhalte und Sicherung liegen in `trainer-app-daten` (privat). Testdaten sind erfunden.
 - Texte auf Deutsch, Schweizer Schreibweise (ss), kurze Sätze.
 - Änderungen nur per Pull Request. Gemergt und veröffentlicht wird nur, wenn der Inhaber es ausdrücklich sagt und die Prüfung grün ist.
+- Jeder Pull Request bekommt oben in `app/neu.js` einen Eintrag mit seiner Nummer, kurz und für Trainer geschrieben. Die Prüfung verlangt ihn.
 - Kein Build und kein Framework: `app/` ist einfaches JavaScript. Inhalte nur über `el()` anzeigen, nie über `innerHTML`.
 
 ## Datenbank

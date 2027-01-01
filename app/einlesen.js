@@ -92,6 +92,8 @@ function mehrZeigen() {
         }
         knopf.disabled = datei.disabled = false;
       } }, el('label', { for: 'datei' }, 'Datei'), datei, knopf), status) : null,
+    passkeyFeld(),
+    el('section', { class: 'kasten' }, el('h2', {}, 'Was ist neu'), el('p', {}, standText()), el('a', { class: 'knopf zweit', href: '#neu' }, 'Änderungen ansehen')),
     el('section', { class: 'kasten' }, el('h2', {}, 'Konto'), el('p', {}, `Angemeldet als ${bib.ich.name || 'Trainer'}${inhaber ? ', Inhaber dieser App' : ''}.`),
       el('button', { type: 'button', class: 'zweit', onclick: abmelden }, 'Abmelden')));
 }

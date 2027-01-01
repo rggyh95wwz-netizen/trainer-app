@@ -44,3 +44,13 @@ Steht im README von `trainer-app-daten`.
 2. In der App als Inhaber **Mehr, Übungen einlesen** wählen. Zuerst in der Testversion, dann im Betrieb.
 
 Vorhandene Übungen bleiben unverändert. Nach einem Abbruch dieselbe Datei nochmals einlesen.
+
+## Face ID und Fingerabdruck
+
+In beiden Supabase-Projekten unter **Authentication**, **Passkeys** einschalten:
+
+- Relying Party Display Name: `Trainer-App` (im Testprojekt `Trainer-App Test`)
+- Relying Party ID: `trainer.akazienheim.ch`
+- Relying Party Origins: `https://trainer.akazienheim.ch`
+
+Die ID später nicht mehr ändern, sonst gelten alle eingerichteten Passkeys nicht mehr. Passkeys sind nicht in der Sicherung: Nach einem Umzug meldet man sich einmal mit dem Code an und richtet sie neu ein. Supabase nennt die Funktion noch experimentell, darum bleibt der Code per E-Mail als zweiter Weg.
