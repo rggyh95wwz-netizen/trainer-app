@@ -34,7 +34,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .meldung { color: var(--rot); font-weight: 600; }
 .nurvorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 footer { text-align: center; padding: 16px; }
-.ort-platz footer, .ort-planen footer, .ort-einpacken footer, .ort-rueckblick footer { display: none; }
+.ort-platz footer, .ort-planen footer, .ort-einpacken footer, .ort-rueckblick footer, .ort-tafel footer { display: none; }
 #testband, #ohnenetz { margin: 0 -16px; padding: 4px 16px; background: #FDE68A; color: #422006; text-align: center; font-size: .85rem; font-weight: 600; }
 #ohnenetz { background: var(--sanft); color: inherit; }
 [hidden] { display: none !important; }
@@ -64,6 +64,7 @@ h1:focus { outline: none; }
 .viereck { width: 48px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--bg); color: inherit; border: 0; border-radius: 12px; flex: none; }
 .viereck.gross { width: 72px; min-height: 68px; border-radius: 18px; background: var(--sanft); }
 .viereck.gross svg { width: 32px; height: 32px; }
+.viereck[aria-hidden] { visibility: hidden; }
 .zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
 .zeile > p { margin: 0; }
 /* Knopfleiste am unteren Rand, bleibt beim Scrollen sichtbar. */
@@ -190,6 +191,22 @@ summary strong { font-weight: 600; }
 .kasten-haken { width: 30px; height: 30px; flex: none; border-radius: 9px; border: 2px solid var(--akzent); display: grid; place-items: center; }
 .an .kasten-haken { background: var(--akzent); color: var(--auf-akzent); }
 .ort-einpacken .chip { background: none; border-color: var(--rand); }
+
+/* Taktiktafel */
+.personen { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 8px; }
+.personen p { margin: 0; min-width: 8.5rem; text-align: center; }
+.personen strong { font: 700 2rem/1 var(--titel); }
+.personen .viereck { background: var(--sanft); }
+.ort-tafel .mittel { text-align: center; font-weight: 600; outline: none; }
+.tafel { width: 100%; height: auto; max-height: 56vh; stroke: none; margin: 4px 0 12px; }
+.tafel .spielfeld { fill: var(--sanft); fill-opacity: .6; stroke: var(--rand); stroke-width: 2; }
+.tafel .a { fill: #F07C1F; stroke: var(--karte); stroke-width: 1.5; }
+.tafel .b { fill: #3F7BE8; stroke: var(--karte); stroke-width: 1.5; }
+.tafel .huetchen { fill: #E89B00; stroke: none; }
+.tafel .tor { fill: var(--karte); stroke: currentColor; stroke-width: 2; }
+.mitte { flex: 1; align-self: center; text-align: center; margin: 0; font-weight: 600; }
+.tafelfeld { padding: 0 16px; }
+.tafelfeld[open] { padding-bottom: 12px; }
 
 /* Auf dem Platz */
 .platzkopf { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }

@@ -19,9 +19,9 @@ function tagesKarte(t) {
     el('div', {}, el('p', { class: 'leise' }, [b === null ? `${m} Min.` : `${uhr(b)} bis ${uhr(b + m)}`, teamName(t), t.anzahl ? `${t.anzahl} Personen` : ''].filter(Boolean).join(' · ')), el('h2', { class: 'gross' }, t.titel || 'Training')),
     ablaufBalken(t.id),
     el('a', { class: 'knopf voll riesig', href: `#${vorbei ? 'rueckblick' : 'platz'}/${t.id}` }, vorbei ? 'Rückblick' : 'Auf den Platz'),
-    el('div', { class: 'reihe' },
+    el('div', { class: 'paar' },
       darfAendern() ? el('a', { class: 'knopf', href: `#planen/${t.id}` }, 'Ändern') : null,
-      vorbei ? null : el('a', { class: 'knopf', href: `#einpacken/${t.id}` }, 'Einpacken'), el('a', { class: 'knopf', href: `#training/${t.id}` }, 'Ansehen')));
+      vorbei ? null : el('a', { class: 'knopf', href: `#einpacken/${t.id}` }, 'Einpacken'), vorbei ? null : el('a', { class: 'knopf', href: `#tafel/${t.id}` }, 'Tafel'), el('a', { class: 'knopf', href: `#training/${t.id}` }, 'Ansehen')));
 }
 function nochZuTun(meine) {
   const heute = heuteTag(), kurz = t => [new Date(`${t.datum}T12:00`).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }), t.titel].filter(Boolean).join(', ');
@@ -72,7 +72,10 @@ const materialStuecke = text => text.split(/[\n,;]/).map(m => m.trim()).filter(B
 function einpacken(id) {
   const t = trainingVon(id);
   if (!t) return zeige(kopf('Einpacken', '#', 'Trainings'), el('p', {}, 'Dieses Training gibt es nicht mehr.'));
-  const teile = teileVon(id), dinge = materialListe(teile), aendern = darfAendern() && meins(t) && teile.length > 0;
+  const teile = teileVon(id), ohneZahl = m => m.replace(/^\d+ /, '').toLowerCase(), von = materialListe(teile),
+    /* Eine eigene Zahl geht vor. «Hütchen» ohne Zahl bekommt die gerechnete. */
+    gezaehlt = t.anzahl ? tafelMaterial(teile, t.anzahl).filter(m => !von.some(e => e.toLowerCase() !== ohneZahl(m) && e.toLowerCase().includes(ohneZahl(m)))) : [],
+    dinge = [...gezaehlt, ...von.filter(e => !gezaehlt.some(m => ohneZahl(m) === e.toLowerCase()))], aendern = darfAendern() && meins(t) && teile.length > 0;
   const an = new Set(gepackt(id).filter(m => dinge.includes(m))), fehlt = dinge.length - an.size;
   const neu = fokus => { einpacken(id); if (fokus) $(fokus)?.focus({ preventScroll: true }); };
   const dazu = text => { const s = materialStuecke(text); if (!s.length) return; aendere('training_teile', teile[0], { material: [teile[0].material.trim(), ...s].filter(Boolean).join('\n') }); neu('#p-ding'); };
@@ -83,10 +86,10 @@ function einpacken(id) {
     .filter(m => !da.some(d => d.includes(m.toLowerCase()))).slice(0, 8);
   const feld = el('input', { type: 'text', maxlength: 200, placeholder: 'zum Beispiel 12 Hütchen', autocomplete: 'off', enterkeyhint: 'done' });
   zeige(kopf('Einpacken', '#', 'Trainings'),
-    el('p', { class: 'leise mittel', role: 'status' }, !dinge.length ? 'Noch kein Material eingetragen.' : fehlt ? `Noch ${fehlt} von ${dinge.length}` : 'Alles dabei'),
+    el('p', { class: 'leise mittel', role: 'status' }, !dinge.length ? 'Noch kein Material eingetragen.' : fehlt ? `Noch ${fehlt} von ${dinge.length}` : 'Alles dabei'), gezaehlt.length ? el('p', { class: 'leise' }, `Gerechnet für ${t.anzahl} Personen.`) : null,
     el('div', { class: 'packliste' }, ...dinge.map((m, i) => el('div', { class: `ding${an.has(m) ? ' an' : ''}` },
       el('button', { type: 'button', id: `ding-${i}`, class: 'haken', 'aria-pressed': String(an.has(m)), onclick: () => { if (an.has(m)) an.delete(m); else an.add(m); gepackt(id, [...an]); neu(`#ding-${i}`); } }, el('span', { class: 'kasten-haken', 'aria-hidden': 'true' }, an.has(m) ? icon('haken') : null), m),
-      aendern ? el('button', { type: 'button', class: 'rund', 'aria-label': `${m} entfernen`, onclick: () => weg(m) }, icon('zu')) : null))),
+      aendern && !gezaehlt.includes(m) ? el('button', { type: 'button', class: 'rund', 'aria-label': `${m} entfernen`, onclick: () => weg(m) }, icon('zu')) : null))),
     aendern ? el('section', {}, el('form', { onsubmit: e => { e.preventDefault(); dazu(feld.value); } }, beschriftet('p-ding', 'Dazu packen', feld), el('button', { type: 'submit', class: 'zweit' }, 'Hinzufügen')),
       ideen.length ? el('div', { class: 'vorschlaege' }, ...ideen.map(m => el('button', { type: 'button', class: 'chip', onclick: () => dazu(m) }, icon('plus'), m))) : null, speicherStatus()) : null,
     el('div', { class: 'fuss' }, el('a', { class: 'knopf voll riesig', href: `#platz/${id}` }, 'Auf den Platz')));
