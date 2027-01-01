@@ -26,6 +26,13 @@ jobs:
         env: { ADMIN_URL: 'postgresql://postgres@localhost:5432/postgres' }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - name: Connector für Claude
+        run: |
+          docker cp "$(docker create postgrest/postgrest:v18.0)":/bin/postgrest /usr/local/bin/postgrest
+          node tests/connector.js
+        env: { DB_URL: 'postgresql://postgres@localhost:5432/trainer_app_test' }
       - name: Anmeldung im Browser
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0

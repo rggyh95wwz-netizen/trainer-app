@@ -17,11 +17,11 @@ function tagesKarte(t) {
   const b = beginnMinuten(t), m = summe(t.id), vorbei = t.datum < heuteTag();
   return el('section', { class: 'tageskarte' },
     el('div', {}, el('p', { class: 'leise' }, [b === null ? `${m} Min.` : `${uhr(b)} bis ${uhr(b + m)}`, teamName(t), t.anzahl ? `${t.anzahl} Personen` : ''].filter(Boolean).join(' · ')), el('h2', { class: 'gross' }, t.titel || 'Training')),
-    ablaufBalken(t.id),
+    ablaufBalken(t.id), claudeHinweis(t, () => startSeite()),
     el('a', { class: 'knopf voll riesig', href: `#${vorbei ? 'rueckblick' : 'platz'}/${t.id}` }, vorbei ? 'Rückblick' : 'Auf den Platz'),
     el('div', { class: 'paar' },
       darfAendern() ? el('a', { class: 'knopf', href: `#planen/${t.id}` }, 'Ändern') : null,
-      vorbei ? null : el('a', { class: 'knopf', href: `#einpacken/${t.id}` }, 'Einpacken'), vorbei ? null : el('a', { class: 'knopf', href: `#tafel/${t.id}` }, 'Tafel'), el('a', { class: 'knopf', href: `#training/${t.id}` }, 'Ansehen')));
+      vorbei ? null : el('a', { class: 'knopf', href: `#einpacken/${t.id}` }, 'Einpacken'), vorbei ? null : el('a', { class: 'knopf', href: `#tafel/${t.id}` }, 'Aufstellen'), el('a', { class: 'knopf', href: `#training/${t.id}` }, 'Ansehen')));
 }
 function nochZuTun(meine) {
   const heute = heuteTag(), kurz = t => [new Date(`${t.datum}T12:00`).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }), t.titel].filter(Boolean).join(', ');
@@ -52,7 +52,7 @@ function startSeite() {
     el('div', { class: 'woche', role: 'group', 'aria-label': 'Woche' }, ...tage),
     ...amTag.map(tagesKarte),
     amTag.length ? null : el('section', { class: 'tageskarte' }, el('div', {}, el('p', { class: 'leise' }, datumLang(wahl)), el('h2', { class: 'gross' }, 'Kein Training geplant')),
-      darfAendern() ? el('div', { class: 'stapel' }, neu('Training planen'), el('a', { class: 'knopf', href: '#vorlagen' }, 'Aus Vorlage')) : null),
+      darfAendern() ? el('div', { class: 'stapel' }, neu('Training planen'), el('div', { class: 'paar' }, el('a', { class: 'knopf', href: '#vorlagen' }, 'Aus Vorlage'), el('a', { class: 'knopf', href: claudeLink(wahl), target: '_blank', rel: 'noopener noreferrer' }, 'Mit Claude'))) : null),
     status, nochZuTun(meine),
     el('p', { class: 'zeile' }, amTag.length && darfAendern() ? neu('Weiteres Training an diesem Tag') : null, meine.length ? el('a', { class: 'verweis', href: '#alle' }, 'Alle Trainings') : null));
 }

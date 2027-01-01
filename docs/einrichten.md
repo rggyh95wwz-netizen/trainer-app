@@ -54,3 +54,15 @@ In beiden Supabase-Projekten unter **Authentication**, **Passkeys** einschalten:
 - Relying Party Origins: `https://trainer.akazienheim.ch`
 
 Die ID später nicht mehr ändern, sonst gelten alle eingerichteten Passkeys nicht mehr. Passkeys sind nicht in der Sicherung: Nach einem Umzug meldet man sich einmal mit dem Code an und richtet sie neu ein. Supabase nennt die Funktion noch experimentell, darum bleibt der Code per E-Mail als zweiter Weg.
+
+## Mit Claude planen
+
+Claude liest und speichert über einen eigenen Connector. Er läuft als Edge Function `mcp` im Supabase-Projekt und braucht keinen geheimen Schlüssel. In jedem Projekt, zuerst im Testprojekt:
+
+1. Datenbank aktualisieren (ab `0007_claude.sql`).
+2. **Authentication, OAuth Server**: einschalten, Pfad `/`. «Dynamic registration» bleibt aus, damit sich keine fremden Apps anmelden.
+3. **Authentication, OAuth Apps, Add a new client**: Name `Claude`, Adresse `https://claude.ai/api/mcp/auth_callback`, Typ **Public**. Die Client ID notieren, sie ist nicht geheim.
+4. **Edge Functions, Deploy a new function**: Name `mcp`, Inhalt aus `supabase/functions/mcp/index.ts`, **Verify JWT** aus. Die Funktion prüft den Ausweis selbst.
+5. In Claude unter **Connectors** einen eigenen Connector anlegen: Adresse `https://<Projekt>.supabase.co/functions/v1/mcp`, unter den erweiterten Angaben die Client ID, kein Geheimnis. Danach **Verbinden** und in der Trainer-App **Erlauben**.
+
+Nach jeder Änderung an `supabase/functions/mcp` Schritt 4 wiederholen.

@@ -192,6 +192,11 @@ summary strong { font-weight: 600; }
 .an .kasten-haken { background: var(--akzent); color: var(--auf-akzent); }
 .ort-einpacken .chip { background: none; border-color: var(--rand); }
 
+.claude { background: var(--haupt); margin: 0; }
+.claude p { margin: 0; }
+.ort-planen .claude, .ort-training .claude { margin: 8px 0; }
+.drin #ansicht > .stapel { margin-top: 12px; }
+
 /* Taktiktafel */
 .personen { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 8px; }
 .personen p { margin: 0; min-width: 8.5rem; text-align: center; }

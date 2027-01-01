@@ -64,7 +64,7 @@ function leeresTraining(datum) {
 }
 function kopie(t, aenderung) {
   const id = neueId(), letztes = bib.roh.trainings.filter(x => !x.vorlage && meins(x)).sort((a, b) => b.datum.localeCompare(a.datum))[0];
-  const { erstellt, geaendert, ...rest } = t;
+  const { erstellt, geaendert, aus_claude, vorher_id, ...rest } = t;
   const training = { ...rest, id, person: bib.ich.id, vorlage: false, fuer_alle: false, code: null, rueckblick: '', datum: tagText(new Date()), ...(t.vorlage ? { team_id: letztes?.team_id || null, beginn: letztes?.beginn || null } : {}), ...aenderung };
   /* Eine Übung kann inzwischen gesperrt sein. Dann bleibt nur der Titel. */
   return { training, teile: teileVon(t.id).map(x => ({ id: neueId(), training_id: id, ...Object.fromEntries(TEILFELDER.map(f => [f, x[f]])), uebung_id: uebungVon(x) ? x.uebung_id : null })) };
@@ -105,7 +105,7 @@ function trainingZeigen(id) {
     el('div', { class: 'paar' },
       t.vorlage ? aendern ? el('button', { type: 'button', onclick: e => anlegen(e.target, status, () => kopie(t, { datum: tag || heuteTag() })) }, `Training für ${tag ? datumKurz(tag) : 'heute'} daraus machen`) : null
         : el('a', { class: 'knopf voll', href: `#platz/${id}` }, 'Auf den Platz'),
-      aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Ändern') : null), status,
+      aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Ändern') : null), status, claudeHinweis(t, () => trainingZeigen(id)),
     absatz('Lernziele', t.ziele), material.length ? absatz('Material', material.join('\n')) : null,
     ablaufBalken(id), el('div', { class: 'teile' }, ...teile.map((x, i) => {
       const { feld, bilder, leer } = teilInhalt(x);
@@ -139,10 +139,10 @@ async function drucken(knopf) {
   knopf.disabled = false; print(); zu.forEach(d => { d.open = false; });
 }
 /* Löschen braucht zwei Klicks. */
-function loeschKnopf(text, tun) {
+function loeschKnopf(text, tun, frage = 'Wirklich löschen?') {
   let sicher = false, zurueck;
   const k = el('button', { type: 'button', class: 'zweit rot', onclick: async () => {
-    if (!sicher) { sicher = true; k.textContent = 'Wirklich löschen?'; zurueck = setTimeout(() => { sicher = false; k.textContent = text; }, 4000); return; }
+    if (!sicher) { sicher = true; k.textContent = frage; zurueck = setTimeout(() => { sicher = false; k.textContent = text; }, 4000); return; }
     clearTimeout(zurueck); k.disabled = true; await tun(); k.disabled = false; sicher = false; k.textContent = text;
   } }, text);
   return k;

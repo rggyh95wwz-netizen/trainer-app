@@ -3,7 +3,7 @@
    Jede Version hat ihren eigenen Speicher. So passen die Dateien immer zusammen. */
 const VERSION = 'Entwicklung';
 const VORNE = `trainer-huelle|${self.registration.scope}|`, NAME = VORNE + VERSION;
-const DATEIEN = ['./', 'app.css', 'thema.js', 'lib/barlow-400.woff2', 'lib/barlow-500.woff2', 'lib/barlow-600.woff2', 'lib/barlow-condensed-700.woff2', 'konfig.js', 'lib/supabase-2.121.0.js', 'offline.js', 'uebungen.js', 'trainings.js', 'start.js', 'planen.js', 'platz.js', 'erfassen.js', 'tafel.js', 'einlesen.js', 'neu.js', 'passkey.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
+const DATEIEN = ['./', 'app.css', 'thema.js', 'lib/barlow-400.woff2', 'lib/barlow-500.woff2', 'lib/barlow-600.woff2', 'lib/barlow-condensed-700.woff2', 'konfig.js', 'lib/supabase-2.121.0.js', 'offline.js', 'uebungen.js', 'trainings.js', 'start.js', 'planen.js', 'platz.js', 'erfassen.js', 'tafel.js', 'claude.js', 'einlesen.js', 'neu.js', 'passkey.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
 const ADRESSEN = new Set(DATEIEN.map(d => new URL(d, self.registration.scope).href));
 
 self.addEventListener('install', e => e.waitUntil((async () => {
