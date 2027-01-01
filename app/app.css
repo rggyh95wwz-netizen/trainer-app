@@ -301,7 +301,6 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .umbaubild text { fill: #fff; font-weight: 600; }
 .umbaubild .linien { fill: none; stroke: #fff; stroke-width: .3; opacity: .5; }
 .umbaubild .neuner { stroke: #8CC4FF; stroke-width: .45; }
-.umbaubild .zaun { stroke: #FF4A3D; stroke-width: 1.1; stroke-linecap: butt; }
 .umbaubild .rasenfeld { fill: #fff; fill-opacity: .12; stroke: #fff; stroke-width: .25; }
 .umbaubild .zone { stroke-dasharray: .8 .6; }
 .umbaubild .strich { stroke: #fff; stroke-width: .25; stroke-dasharray: .9 .6; }
