@@ -13,14 +13,14 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   assert.deepEqual(nummern, [...new Set(nummern)].sort((a, b) => b - a), 'neu.js: neuster Pull Request zuoberst');
   if (process.env.PR_NR) assert.equal(nummern[0], +process.env.PR_NR, 'Eintrag für diesen Pull Request fehlt zuoberst in app/neu.js');
   const server = http.createServer((q, a) => {
-    const f = path.join(APP, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
+    const f = path.join(APP, q.url.split('?')[0] === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
     if (!f.startsWith(APP) || !fs.existsSync(f)) return a.writeHead(404).end();
     let inhalt = fs.readFileSync(f);
     if (f.endsWith('konfig.js')) inhalt = String(inhalt).replace(/test: \{[^}]*\}/, server.leer ? "test: { url: '', schluessel: '' }" : "test: { url: 'https://probe.supabase.co', schluessel: 'sb_publishable_probe' }");
     a.writeHead(200, { 'content-type': TYP[path.extname(f)] || 'text/plain' }).end(inhalt);
   }).listen(0);
   const adresse = `http://localhost:${server.address().port}/`;
-  server.passkeys = [];
+  server.passkeys = []; server.oauth = { grants: [] };
   const browser = await chromium.launch();
 
   const bild = async (s, name, ganz = false) => { if (process.env.BILDER) { await s.waitForTimeout(300); await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: ganz }); } };
@@ -47,6 +47,13 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
         if (r.request().method() === 'DELETE') { da.length = 0; return json(200, {}); }
         return json(200, da);
       }
+      if (u.pathname.includes('/oauth/')) {
+        const o = server.oauth;
+        if (u.pathname.endsWith('/user/oauth/grants')) { if (r.request().method() === 'DELETE') o.grants = []; return json(200, o.grants); }
+        if (u.pathname.endsWith('/consent')) { o.antwort = inhalt.action; return json(200, { redirect_url: 'https://claude.ai/api/mcp/auth_callback?code=1' }); }
+        return json(200, { authorization_id: 'nr1', redirect_uri: o.adresse, client: { id: 'c', name: 'Claude' }, user: { id: ID, email: 'anna@test.ch' }, scope: 'email' });
+      }
+      if (u.pathname.endsWith('/rpc/training_zurueck')) { Object.assign(trainings.find(t => t.id === inhalt.kennung), { titel: 'Vorher', aus_claude: null, vorher_id: null }); return json(204, null); }
       if (u.pathname.endsWith('/otp')) return unbekannt ? json(422, { code: 422, error_code: 'otp_disabled', msg: 'Signups not allowed for otp' }) : json(200, {});
       if (u.pathname.endsWith('/verify')) return codeFalsch ? json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' })
         : json(200, { access_token: token, refresh_token: 'x', token_type: 'bearer', expires_in: 3600, user: { id: ID, aud: 'authenticated', email: 'anna@test.ch' } });
@@ -278,6 +285,19 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.goto(`${adresse}#erfassen/b`); await s.getByLabel('Aufstellung').selectOption('lauf'); await s.getByLabel('Gruppe oder Team A').fill('5'); await s.getByText('mit 14 Personen aus: 2 Bahnen').waitFor(); await s.getByLabel('Material pro Feld').fill('5 Stangen'); await bild(s, 'tafel-angaben', true);
     await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual([db.uebungen[1].aufstellung, db.uebungen[1].gruppe_a, db.uebungen[1].material], ['lauf', 5, '5 Stangen']);
     await s.goto(`${adresse}#einpacken/t1`); await s.getByRole('button', { name: '15 Stangen' }).waitFor();
+  });
+  await lauf('Claude verbinden und trennen', plan(), async (s, anfragen) => {
+    server.oauth = { adresse: 'https://boese.test/x', grants: [{ client: { id: 'c', name: 'Claude' }, scopes: [], granted_at: '2027-01-01T08:00:00Z' }] };
+    await s.context().route('https://claude.ai/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>Claude</title>' }));
+    await s.goto(`${adresse}?authorization_id=nr1`); await anmelden(s); await s.getByText('kommt nicht von Claude').waitFor(); assert.equal(server.oauth.antwort, 'deny'); assert.ok(!s.url().includes('authorization_id')); await s.getByRole('button', { name: 'Zur App' }).click(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor();
+    server.oauth.adresse = 'https://claude.ai/api/mcp/auth_callback'; await s.goto(`${adresse}?authorization_id=nr1`); await s.getByRole('heading', { name: 'Claude darf nicht' }).waitFor(); await bild(s, 'claude-erlauben', true);
+    await s.getByRole('button', { name: 'Erlauben' }).click(); await s.waitForURL('https://claude.ai/**'); assert.equal(server.oauth.antwort, 'approve');
+    await s.goto(adresse); await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByRole('heading', { name: 'Mit Claude verbunden' }).waitFor(); await bild(s, 'claude-mehr', true); await s.getByRole('button', { name: 'Trennen' }).click(); await s.getByRole('button', { name: 'Wirklich trennen?' }).click(); await s.getByRole('heading', { name: 'Mit Claude verbunden' }).waitFor({ state: 'hidden' });
+  });
+  await lauf('Änderung von Claude annehmen oder zurücknehmen', (() => { const p = plan(); Object.assign(p.trainings[0], { aus_claude: '2027-01-05T17:00:00Z', vorher_id: 't1' }); Object.assign(p.trainings[1], { datum: '2027-01-06', aus_claude: '2027-01-05T17:00:00Z', vorher_id: null }); return p; })(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByText('Von Claude geändert').waitFor(); await bild(s, 'claude-start'); await s.getByRole('button', { name: 'Zurücknehmen' }).click(); await s.getByRole('heading', { name: 'Vorher' }).waitFor(); assert.equal(await s.getByText('Von Claude').count(), 0);
+    await s.getByRole('button', { name: 'Mittwoch, 6. Januar, 1 Training' }).click(); await s.getByText('Von Claude angelegt').waitFor(); assert.equal(await s.getByRole('button', { name: 'Zurücknehmen' }).count(), 0); await s.getByRole('button', { name: 'Passt so' }).click(); await s.clock.runFor(1500); await s.waitForFunction(() => !offen.size && !laeuft); assert.equal(db.trainings[1].aus_claude, null); assert.equal(await s.getByText('Von Claude').count(), 0);
+    await s.getByRole('button', { name: 'Donnerstag, 7. Januar' }).click(); assert.match(decodeURIComponent(await s.getByRole('link', { name: 'Mit Claude' }).getAttribute('href')), /^https:\/\/claude\.ai\/new\?q=Plane mit mir das Training vom Donnerstag, 7\. Januar 2027/); await bild(s, 'claude-frei');
   });
   await lauf('Aus Vorlage starten und löschen', plan(), async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('button', { name: 'Freitag, 8. Januar' }).click(); await s.getByRole('link', { name: 'Aus Vorlage' }).click(); await s.getByText('Vorlage eins').click(); assert.equal(await s.getByRole('link', { name: 'Ändern' }).count(), 0, 'fremde Vorlage nicht ändern');

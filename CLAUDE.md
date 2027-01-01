@@ -13,6 +13,7 @@
 - Neue Tabelle: Zugriffsregeln einschalten, Rechte für `anon` entziehen, `service_role` lesen lassen, Fälle in `tests/rechte.sql` ergänzen.
 - Rechte gehören in die Datenbank. Ein ausgeblendeter Knopf schützt nichts.
 - Hilfsfunktionen ins Schema `intern`, in Regeln immer als `(select intern.…())` aufrufen.
+- Der Connector für Claude (`supabase/functions/mcp`) liest mit den Rechten der Person. Neue Tabelle: eine `restrictive`-Regel mit `(select intern.ist_app())` anlegen, bei Namen und Notizen auch fürs Lesen.
 - Neue Tabelle mit Namen von Kindern: nie lesbar nach Git, nur in die verschlüsselte Vollsicherung (`scripts/sicherung.py` in `trainer-app-daten`).
 
 ## Prüfen
@@ -20,6 +21,7 @@
 - `scripts/daten_pruefen.sh`
 - `ADMIN_URL=postgresql://postgres@localhost/postgres scripts/datenbank_testen.sh`
 - `node tests/app.js`
+- `DB_URL=postgresql://postgres@localhost/trainer_app_test node tests/connector.js` (braucht `deno` und `postgrest`)
 
 ## Version veröffentlichen
 

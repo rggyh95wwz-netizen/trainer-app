@@ -88,6 +88,42 @@ select test.verboten($$update public.personen set aktiv = false where rolle = 'i
 update public.personen set aktiv = false where name = 'Ben';
 reset role;
 
+-- Claude liest als Cleo: sehen und Trainings speichern ja, löschen und Personen nein
+select test.als('cleo@test.ch'); set role authenticated;
+insert into public.trainings (id, datum, titel, rueckblick) values ('00000000-0000-0000-0000-0000000000c1', '2027-02-01', 'Von Cleo', 'Geheim');
+insert into public.training_teile (id, training_id, pos, block, minuten, uebung_id, notiz, coaching) values
+  ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000c1', 1, 'p1', 10, 'frei', 'Notiz bleibt', 'Alt'), ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c1', 2, 'au', 5, null, '', null);
+insert into public.bewertungen (uebung_id, sterne) values ('frei', 4);
+select set_config('request.jwt.claims', '{"client_id": "claude"}', false);
+select test.gleich((select count(*) from public.uebungen), 2, 'Claude sieht die Übungen von Cleo');
+select test.gleich((select count(*) from public.personen), 0, 'Claude sieht keine Personen');
+select test.gleich((select count(*) from storage.objects), 0, 'Claude sieht keine Skizzen');
+select test.verboten($$delete from public.trainings$$, 'Claude löscht ein Training');
+select test.verboten($$delete from public.training_teile$$, 'Claude löscht einen Teil');
+select test.verboten($$update public.trainings set titel = 'X'$$, 'Claude ändert ein Training direkt');
+select test.verboten($$insert into public.trainings (datum) values ('2027-02-02')$$, 'Claude legt direkt ein Training an');
+select test.verboten($$delete from public.bewertungen$$, 'Claude löscht eine Bewertung');
+select test.verboten($$insert into public.teams (name) values ('X')$$, 'Claude legt ein Team an');
+select test.verboten($$insert into storage.objects (bucket_id, name) select 'skizzen', auth.uid() || '/x.jpg'$$, 'Claude lädt ein Bild hoch');
+insert into public.uebungen (id, titel) values ('cc1', 'Idee von Claude');
+select test.verboten($$update public.uebungen set titel = 'X' where id = 'cc1'$$, 'Claude ändert eine Übung');
+select test.verboten($$delete from public.uebungen where id = 'cc1'$$, 'Claude löscht eine Übung');
+select public.claude_training('{"datum": "2027-02-03", "titel": "Neu", "fokus": ["TE"], "teile": [{"block": "h1", "minuten": 20, "uebung_id": "frei"}, {"block": "sp", "minuten": 15, "titel": "Spiel"}]}') is not null as ok \gset
+select test.gleich((select count(*) from public.training_teile x join public.trainings t on t.id = x.training_id where t.titel = 'Neu' and t.aus_claude is not null and t.vorher is null), 2, 'Claude legt ein Training an');
+select public.claude_training('{"id": "00000000-0000-0000-0000-0000000000c1", "minuten": 60, "teile": [{"block": "h1", "minuten": 30, "uebung_id": "cc1"}, {"id": "00000000-0000-0000-0000-0000000000c2", "uebung_id": "cc1"}]}') is not null as ok \gset
+select public.claude_training('{"id": "00000000-0000-0000-0000-0000000000c1", "titel": "Zweite Änderung"}') is not null as ok \gset
+select test.gleich((select count(*) from public.training_teile where training_id = '00000000-0000-0000-0000-0000000000c1' and (id = '00000000-0000-0000-0000-0000000000c2' and pos = 2 and notiz = 'Notiz bleibt' and coaching is null or pos = 1)), 2, 'Claude ändert Teile, die Notiz bleibt');
+select test.verboten($$delete from public.trainings$$, 'Nach dem Speichern ist Löschen wieder zu');
+do $$ begin perform public.claude_training('{"id": "00000000-0000-0000-0000-000000000002", "titel": "X"}'); raise exception 'FEHLER: fremdes Training geändert'; exception when no_data_found then null; end $$;
+do $$ begin perform public.claude_training('{"datum": "2027-02-04", "teile": [{"uebung_id": "zu1"}]}'); raise exception 'FEHLER: gesperrte Übung eingeplant'; exception when insufficient_privilege then null; end $$;
+do $$ begin perform public.claude_training('{"id": "00000000-0000-0000-0000-0000000000c1", "teile": [{"id": "00000000-0000-0000-0000-0000000000c2", "uebung_id": "zu1"}]}'); raise exception 'FEHLER: gesperrte Übung getauscht'; exception when no_data_found then null; end $$;
+do $$ begin perform public.training_zurueck('00000000-0000-0000-0000-0000000000c1'); raise exception 'FEHLER: Claude holt zurück'; exception when no_data_found then null; end $$;
+select set_config('request.jwt.claims', '', false);
+select public.training_zurueck('00000000-0000-0000-0000-0000000000c1');
+select test.gleich((select count(*) from public.trainings where id = '00000000-0000-0000-0000-0000000000c1' and titel = 'Von Cleo' and minuten = 90 and rueckblick = 'Geheim' and aus_claude is null and vorher is null), 1, 'Vorherige Fassung ist zurück');
+select test.gleich((select count(*) from public.training_teile where training_id = '00000000-0000-0000-0000-0000000000c1' and (coaching = 'Alt' and uebung_id = 'frei' or pos = 2 and block = 'au')), 2, 'Vorherige Teile sind zurück');
+reset role;
+
 -- Gesperrte Person, Login ohne Einladung und Besuch ohne Anmeldung sehen nichts
 create function test.sieht_nichts(was text) returns void language plpgsql as $$
 declare t text;
@@ -113,4 +149,6 @@ reset role;
 select test.gleich((select count(*) from pg_class c where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 0, 'Tabelle ohne Zugriffsregeln');
 select test.gleich((select count(*) from pg_class c where relnamespace = 'public'::regnamespace and relkind in ('r', 'v') and has_table_privilege('anon', c.oid, 'select, insert, update, delete')), 0, 'Recht ohne Anmeldung');
 select test.gleich((select count(*) from pg_class c where relnamespace = 'public'::regnamespace and relkind = 'r' and not has_table_privilege('service_role', c.oid, 'select')), 0, 'Sicherung kann nicht lesen');
+-- Jede Tabelle sagt ausdrücklich, was über den Connector geht: ohne eigene Regel wäre Löschen offen.
+select test.gleich((select count(*) from pg_class c where relnamespace = 'public'::regnamespace and relkind = 'r' and not exists (select 1 from pg_policy p where p.polrelid = c.oid and not p.polpermissive and p.polcmd in ('d', '*'))), 0, 'Tabelle ohne Regel für den Connector');
 select 'Alle Zugriffsrechte stimmen' as ergebnis;

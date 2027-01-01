@@ -196,7 +196,7 @@ function planen(id) {
     status.textContent = ''; bib.roh.teile.push(x); merken(); neuerTeil.hidden = true; plus.setAttribute('aria-expanded', 'false'); b.alt = []; if (gross) { waehle(x); feld.setze({}); } else b.an = x.id; malen(); knopfIn(x, 'kopf').focus(); knopfIn(x, 'kopf').scrollIntoView({ block: 'center' });
   } }, icon('plus'), w.name)));
   const plus = el('button', { type: 'button', class: 'plus', 'aria-label': 'Teil hinzufügen', 'aria-expanded': 'false', onclick: () => { neuerTeil.hidden = !neuerTeil.hidden; plus.setAttribute('aria-expanded', String(!neuerTeil.hidden)); if (!neuerTeil.hidden) neuerTeil.scrollIntoView({ block: 'nearest' }); } }, icon('plus'));
-  const plan = [oben, total, speicherStatus(), kurz, sagt, angabenFeld, teile, status,
+  const plan = [oben, total, speicherStatus(), claudeHinweis(t, () => planen(id)), kurz, sagt, angabenFeld, teile, status,
     el('div', { class: 'fuss' }, neuerTeil, el('div', { class: 'reihe' }, plus, t.vorlage || gross ? el('a', { class: 'knopf voll riesig', href: t.vorlage ? `#training/${id}` : '#' }, 'Fertig') : el('a', { class: 'knopf voll riesig', href: `#platz/${id}` }, 'Auf den Platz')))];
 
   /* Am Computer: Übungen links, Training rechts. Ein Klick setzt die Übung ein und geht zum nächsten offenen Teil. */

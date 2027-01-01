@@ -77,7 +77,7 @@ const angemeldet = () => localStorage.getItem(`trainer-app-${window.UMGEBUNG}`) 
 /* Zeigt den Stand auf dem Gerät, wenn das Netz fehlt oder zu langsam ist. */
 async function ausSpeicher() {
   const g = angemeldet() ? await gemerkt() : null;
-  if (!g || bib) return !!bib;
+  if (!g || bib || anfrageOffen() && navigator.onLine) return !!bib;
   datenSetzen(g, g.stand); seite(); return true;
 }
 let sitzungJetzt = null, geladen = 0, lauf = 0;
@@ -99,6 +99,7 @@ async function start(sitzung) {
     if (nr !== lauf || offen.size || laeuft) return;
     const erst = !bib || bib.ohneNetz; geladen = Date.now();
     datenSetzen(roh); merken();
+    if (anfrageOffen()) return freigabeZeigen();
     if (erst || !/^#(planen|erfassen|tafel|mehr|einpacken|rueckblick)/.test(location.hash)) seite();
   } catch (e) {
     if (nr !== lauf || await ausSpeicher()) return;

@@ -26,7 +26,7 @@ async function datenHolen(ich) {
     alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
     alle('quellen', 'id, name, gesperrt', 'name'),
     alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id'),
-    alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick', 'id'),
+    alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick, aus_claude, vorher_id:vorher->training->>id', 'id'),
     alle('training_teile', 'id, training_id, pos, block, uebung_id, titel, minuten, organisation, beschreibung, coaching, variationen, material, notiz', 'id'),
     alle('teams', 'id, person, name', 'name')]);
   return { ich, uebungen, quellen, wertung, trainings, teile, teams };
