@@ -169,7 +169,6 @@ function wenigerUmbau(id, plan) {
 const TEAMFARBE = { r: '#C81E2B', b: '#2563EB', y: '#FFD400', w: '#fff', o: '#FF8A1F', g: '#0B7A3B', t: '#FFD400' };
 function platzBild(plan, ph, schritt, titel) {
   const [, W, H] = PLATZ[plan.platz.teil], k = W > 60 ? 1.35 : 1, bild = form('svg', { viewBox: `-3.5 -3 ${W + 5.5} ${H + 5}`, class: 'umbaubild', role: 'img', 'aria-label': titel }), dazu = (ziel, ...e) => ziel.append(form(...e));
-  for (let x = -6; x < W + 4; x += 12) dazu(bild, 'rect', { x, y: -6, width: 6, height: H + 10, class: 'streifen' });
   const seite = 'M0 13.85h16.5v40.3H0M0 24.85h5.5v18.3H0M16.5 26.7a9.15 9.15 0 0 1 0 14.6M0 30.35h-2.2v7.3H0', linien = form('g', { class: 'linien' });
   dazu(linien, 'path', { d: 'M16.5 9h71v50h-71z', class: 'neuner' }); dazu(linien, 'path', { d: 'M0 0h104v68H0zM52 0v68M42.85 34a9.15 9.15 0 1 0 18.3 0a9.15 9.15 0 1 0-18.3 0' }); dazu(linien, 'path', { d: seite }); dazu(linien, 'path', { d: seite, transform: 'translate(104 0) scale(-1 1)' }); bild.append(linien);
   const pos = (c, D, x, y) => [c.x + x * c.w / (D.b || 1), c.y + y * c.h / (D.h || 1)];
