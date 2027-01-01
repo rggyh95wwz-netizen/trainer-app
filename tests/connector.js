@@ -35,7 +35,7 @@ const warte = async tun => { for (let i = 0; i < 75; i++) { try { return await t
   assert.equal((await roh({}, { authorization: `Bearer ${cleo}x` })).status, 401, 'falsche Unterschrift');
   const wo = await (await fetch(`${MCP}/oauth-protected-resource`)).json(); assert.match(wo.resource, /\/functions\/v1\/mcp$/); assert.match(wo.authorization_servers[0], /\/auth\/v1$/);
 
-  const start = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'probe', version: '1' } }); assert.equal(start.protocolVersion, '2025-06-18'); assert.match(start.instructions, /Schweizer Schreibweise/);
+  const start = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'probe', version: '1' } }); assert.equal(start.protocolVersion, '2025-06-18'); assert.match(start.instructions, /Schweizer Schreibweise/); assert.match(start.instructions, /Frage nie nach Alter/);
   const { tools } = await rpc('tools/list', {}); assert.deepEqual(tools.map(t => t.name).sort(), ['training_speichern', 'trainings_lesen', 'uebung_anlegen', 'uebungen_lesen', 'uebungen_suchen', 'vereinstrainings_lesen', 'vorlagen_lesen']);
   assert.ok(!tools.some(t => /loeschen/.test(t.name)));
 
