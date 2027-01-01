@@ -317,6 +317,22 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.reload(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor(); assert.equal(await thema(), 'dunkel', 'Wahl bleibt');
     await s.getByRole('link', { name: 'Alle Trainings' }).click(); await s.getByRole('heading', { name: 'Vergangen' }).waitFor();
   });
+  await lauf('Big 4 einzeln statt als Set', (() => {
+    const p = plan(), b4 = [1, 2].flatMap(n => ['FU', 'KN', 'HÜ', 'HA'].map(b => `B4-${b}${n}`));
+    p.uebungen.push(...['B4-SET-A', ...b4].map(id => uebung(id, { teil: 'p1' }))); p.training_teile.splice(1, 0, teil('s1', 't1', 2, 'p1', 0, { uebung_id: 'B4-SET-A' })); p.training_teile.filter(x => x.training_id === 't1').forEach((x, i) => { x.pos = i + 1; });
+    return p;
+  })(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Mehr' }).first().click();
+    const erste = ['B4-FU1', 'B4-KN1', 'B4-HÜ1', 'B4-HA1'], lies = async () => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], doppelt: { 'B4-SET-A': erste, 'B4-FU1': ['gibtesnicht', 'B4-KN1'] } })) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
+    const vonT1 = () => db.training_teile.filter(x => x.training_id === 't1').sort((a, b) => a.pos - b.pos);
+    await lies(); await s.getByText('1 doppelte entfernt').waitFor();
+    assert.deepEqual(vonT1().map(x => [x.pos, x.uebung_id, x.titel || '']), [[1, null, 'Fangen'], ...erste.map((x, i) => [i + 2, x, '']), [6, 'a', ''], [7, 'c', ''], [8, null, '']]);
+    assert.ok(!db.uebungen.some(u => u.id === 'B4-SET-A') && db.uebungen.some(u => u.id === 'B4-FU1'));
+    await lies(); await s.getByText('1 doppelte entfernt').waitFor({ state: 'detached' }); await s.getByText('Fertig.', { exact: false }).waitFor(); assert.equal(vonT1().length, 8, 'zweites Mal ändert nichts');
+    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: /Donnerstag, 7. Januar/ }).click(); await s.getByRole('button', { name: 'Training planen' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor();
+    const neu = db.training_teile.filter(x => x.training_id === db.trainings.at(-1).id && x.uebung_id).sort((a, b) => a.pos - b.pos);
+    assert.deepEqual(neu.map(x => [x.block, x.uebung_id, x.minuten]), ['B4-FU2', 'B4-KN2', 'B4-HÜ2', 'B4-HA2'].map(x => ['p1', x, 0])); await bild(s, 'big4', true);
+  });
   await lauf('Training planen', plan(), async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('button', { name: 'Weiteres Training' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor();
     await s.getByText('85 von 90 Minuten').waitFor();

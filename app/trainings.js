@@ -56,10 +56,10 @@ const TEILFELDER = ['pos', 'block', 'uebung_id', 'titel', 'minuten', 'organisati
 const leererTeil = (training_id, pos, block, mehr) => ({ id: neueId(), training_id, pos, block, uebung_id: null, titel: '', minuten: BLOECKE[block]?.minuten ?? 10, organisation: null, beschreibung: null, coaching: null, variationen: null, material: '', notiz: '', ...mehr });
 function leeresTraining(datum, angaben = vereinAngaben(datum)) {
   const id = neueId(), letztes = bib.roh.trainings.filter(t => !t.vorlage && meins(t)).sort((a, b) => b.datum.localeCompare(a.datum))[0];
-  /* Big 4: das nächste Set nach dem letzten Training. */
-  const set = letztes && teileVon(letztes.id).map(x => x.uebung_id?.match(/^B4-SET-([A-D])$/)?.[1]).find(Boolean);
-  const naechstes = `B4-SET-${set ? 'BCDA'['ABCD'.indexOf(set)] : 'A'}`;
-  const teile = Object.keys(BLOECKE).flatMap(b => [leererTeil(id, 0, b), ...(b === 'p1' && bib.nachId.has(naechstes) ? [leererTeil(id, 0, 'p1', { uebung_id: naechstes, minuten: 0 })] : [])]);
+  /* Big 4: je eine Übung für Fussgelenk, Knie, Hüfte und Hamstrings, reihum die nächsten nach dem letzten Training. */
+  const nr = letztes && teileVon(letztes.id).map(x => x.uebung_id?.match(/^B4-(?:FU|KN|HÜ|HA)([1-4])$/)?.[1]).find(Boolean);
+  const big4 = ['FU', 'KN', 'HÜ', 'HA'].map(b => `B4-${b}${nr ? nr % 4 + 1 : 1}`).filter(x => bib.nachId.has(x));
+  const teile = Object.keys(BLOECKE).flatMap(b => [leererTeil(id, 0, b), ...(b === 'p1' ? big4.map(uebung_id => leererTeil(id, 0, 'p1', { uebung_id, minuten: 0 })) : [])]);
   return { training: { id, person: bib.ich.id, team_id: letztes?.team_id || null, vorlage: false, fuer_alle: false, code: null, titel: '', datum, beginn: letztes?.beginn || null, minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...angaben }, teile };
 }
 function kopie(t, aenderung) {

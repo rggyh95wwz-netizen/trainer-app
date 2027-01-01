@@ -6,6 +6,7 @@
    kommentare: { 'id der Übung': 'https://…' }: Video, in dem Trainer über die Übung sprechen. Ein vorhandenes bleibt.
    texte: { 'id der Übung': { titel, beschreibung, organisation, coaching, variationen } }: Texte neu setzen, zum Beispiel nach dem Zusammenlegen. Felder, die fehlen, bleiben.
    varianten: { 'id der Übung': [{ titel, spieler, tore, a, b, feld, skizzen }] }: Spielerzahl und Torart als Baukasten, siehe varianten.js.
+   doppelt: { 'alte id': ['id 1', 'id 2'] }: Die Übung wird aufgeteilt, im Training steht danach jede einzeln.
    doppelt: { 'alte id': 'neue id' }: Der doppelte Eintrag kommt weg. In Trainings bleibt sein Titel stehen. Trainings, Sterne, Favoriten und Notiz des Inhabers ziehen zur neuen Übung um. Die von anderen Personen nicht: nur brauchen, solange niemand sonst dabei ist.
    Sonst bleibt unverändert, was es schon gibt. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
 const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
@@ -94,11 +95,19 @@ async function einlesen(datei, melde) {
       ok(await db.from('uebungen').update({ varianten: liste }).eq('id', id).select('id'));
       if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde('Varianten werden gespeichert …');
     }
-    const weniger = doppelt.filter(([alt, neu]) => da.has(alt) && da.has(neu) && alt !== neu), benutzt = new Set(weniger.length ? (await alle('training_teile', 'id, uebung_id', 'id')).map(x => x.uebung_id) : []);
+    /* Eine Liste zerlegt die Übung: im Training steht danach jede einzeln, am gleichen Ort. */
+    const weniger = doppelt.map(([alt, neu]) => [alt, ...[neu].flat()]).filter(([alt, ...neu]) => da.has(alt) && neu.length && neu.every(x => da.has(x) && x !== alt)), teile = weniger.length ? await alle('training_teile', 'id, training_id, pos, block, minuten, uebung_id', 'id') : [], benutzt = new Set(teile.map(x => x.uebung_id));
     const wertungen = new Map(doppelt.length ? (await alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id')).map(w => [w.uebung_id, w]) : []);
-    for (const [alt, neu] of weniger) {
+    for (const [alt, neu, ...mehr] of weniger) {
+      if (mehr.length) for (const x of teile.filter(x => x.uebung_id === alt)) {
+        /* Nach einem Abbruch sind die weiteren schon da. */
+        if (teile.some(y => y.training_id === x.training_id && y.pos === x.pos + 1 && y.uebung_id === mehr[0])) continue;
+        for (const y of teile.filter(y => y.training_id === x.training_id && y.pos > x.pos)) ok(await db.from('training_teile').update({ pos: y.pos += mehr.length }).eq('id', y.id).select('id'));
+        const dazu = mehr.map((uebung_id, i) => ({ id: neueId(), training_id: x.training_id, pos: x.pos + 1 + i, block: x.block, minuten: 0, uebung_id }));
+        ok(await db.from('training_teile').insert(dazu), true); teile.push(...dazu);
+      }
       if (benutzt.has(alt)) {
-        ok(await db.from('training_teile').update({ titel: da.get(alt).titel }).eq('uebung_id', alt).eq('titel', '').select('id'), true);
+        if (!mehr.length) ok(await db.from('training_teile').update({ titel: da.get(alt).titel }).eq('uebung_id', alt).eq('titel', '').select('id'), true);
         ok(await db.from('training_teile').update({ uebung_id: neu }).eq('uebung_id', alt).select('id'), true);
       }
       const a = wertungen.get(alt), b = wertungen.get(neu);
