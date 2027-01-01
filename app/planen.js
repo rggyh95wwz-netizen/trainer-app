@@ -40,11 +40,11 @@ let bau = { id: null };
 const bauFuer = id => bau.id === id ? bau : bau = { id, an: null, anpassen: null, neu: new Set(), alt: [], text: '' };
 const STANDFELDER = ['pos', 'minuten', 'uebung_id', 'titel', 'organisation', 'beschreibung', 'coaching', 'variationen'];
 function standMerken(id) {
-  const b = bauFuer(id); b.alt.push({ minuten: trainingVon(id).minuten, teile: teileVon(id).map(x => ({ ...x })) }); if (b.alt.length > 20) b.alt.shift();
+  const b = bauFuer(id); b.alt.push({ minuten: trainingVon(id).minuten, anzahl: trainingVon(id).anzahl, teile: teileVon(id).map(x => ({ ...x })) }); if (b.alt.length > 20) b.alt.shift();
 }
 function standZurueck(id) {
   const b = bauFuer(id), s = b.alt.pop(), t = trainingVon(id); if (!s) return;
-  if (t.minuten !== s.minuten) aendere('trainings', t, { minuten: s.minuten });
+  for (const f of ['minuten', 'anzahl']) if (t[f] !== s[f]) aendere('trainings', t, { [f]: s[f] });
   for (const vorher of s.teile) {
     const x = teileVon(id).find(y => y.id === vorher.id); if (!x) continue;
     const felder = Object.fromEntries(STANDFELDER.filter(f => x[f] !== vorher[f]).map(f => [f, vorher[f]])); if (Object.keys(felder).length) aendere('training_teile', x, felder);
@@ -148,8 +148,8 @@ function planen(id) {
     total.textContent = [`${m} von ${t.minuten} Minuten${m > t.minuten ? `, ${m - t.minuten} zu viel` : ''}`, t.vorlage ? '' : datumKurz(t.datum), teamName(t), t.anzahl ? `${t.anzahl} Personen` : ''].filter(Boolean).join(' · ');
     total.classList.toggle('meldung', m > t.minuten);
     sagt.textContent = b.text; sagt.hidden = !b.text;
-    kurz.replaceChildren(...(b.alt.length ? [el('button', { type: 'button', class: 'chip', onclick: () => { standZurueck(id); malen(); (kurz.firstChild || teile.querySelector('button'))?.focus({ preventScroll: true }); } }, icon('zurueck'), 'Rückgängig')] : []),
-      ...vorschlaege(id).map(([name, tun]) => el('button', { type: 'button', class: 'chip', onclick: () => { tun(); const f = angabenFeld.querySelector('#p-minuten'); if (f) f.value = t.minuten; malen(); kurz.firstChild.focus({ preventScroll: true }); } }, name)));
+    kurz.replaceChildren(...(b.alt.length ? [el('button', { type: 'button', class: 'chip', onclick: () => { standZurueck(id); angabenStimmen(); malen(); (kurz.firstChild || teile.querySelector('button'))?.focus({ preventScroll: true }); } }, icon('zurueck'), 'Rückgängig')] : []),
+      ...vorschlaege(id).map(([name, tun]) => el('button', { type: 'button', class: 'chip', onclick: () => { tun(); angabenStimmen(); malen(); kurz.firstChild.focus({ preventScroll: true }); } }, name)));
     const an = l.find(x => x.id === b.an); if (gross) wohin.replaceChildren(...(an ? ['Klick auf eine Übung setzt sie bei ', el('strong', {}, blockName(an)), ' ein.'] : ['Wähle rechts zuerst einen Teil.']));
   }
   function werkzeug(x) {
@@ -165,7 +165,7 @@ function planen(id) {
         gross ? null : el('button', { type: 'button', class: 'tauschen', onclick: () => { waehle(x); plaetze.delete(`#planen/${id}/${n}`); location.hash = `planen/${id}/${n}`; } }, u ? 'Tauschen' : 'Übung wählen')),
       x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null,
       el('details', { open: b.anpassen === n, ontoggle: e => { if (e.target.open) b.anpassen = n; else if (b.anpassen === n) b.anpassen = null; } }, el('summary', {}, 'Anpassen'),
-        u ? el('p', { class: 'zeile' }, el('a', { class: 'verweis', href: `#planen/${id}/${n}/${encodeURIComponent(u.id)}` }, 'Übung ansehen'), el('a', { class: 'verweis', href: `#tafel/${id}/${n}` }, 'Taktiktafel')) : null,
+        u ? el('p', { class: 'zeile' }, el('a', { class: 'verweis', href: `#planen/${id}/${n}/${encodeURIComponent(u.id)}` }, 'Übung ansehen'), el('a', { class: 'verweis', href: `#tafel/${id}/${n}` }, 'Aufstellen')) : null,
         beschriftet(`min-${n}`, 'Minuten', minuten), el('p', { class: 'leise' }, 'Mit 0 Minuten gehört der Teil zum Teil davor, zum Beispiel ein zweites Feld.'),
         beschriftet(`t-${n}`, 'Titel', name), beschriftet(`mat-${n}`, 'Material', text('material', true)), beschriftet(`not-${n}`, 'Notiz', text('notiz', true)),
         ...[['coaching', 'Coaching'], ['beschreibung', 'Ablauf'], ['organisation', 'Organisation'], ['variationen', 'Variationen']].map(([f, l]) => beschriftet(`${f}-${n}`, l, text(f))),
@@ -189,14 +189,14 @@ function planen(id) {
   }
   function malen() { teile.replaceChildren(...teileVon(id).map(teilZeile)); auffrischenTexte(); }
 
-  const angabenFeld = angaben(t, auffrischenTexte);
+  const angabenFeld = angaben(t, auffrischenTexte), angabenStimmen = () => { for (const f of ['minuten', 'anzahl']) { const e = angabenFeld.querySelector(`#p-${f}`); if (e) e.value = t[f] ?? ''; } };
   const neuerTeil = el('div', { class: 'vorschlaege neuerteil', hidden: true, role: 'group', 'aria-label': 'Neuer Teil' }, ...Object.entries(BLOECKE).map(([k, w]) => el('button', { type: 'button', class: 'chip', onclick: async e => {
     e.target.disabled = true; const x = leererTeil(id, teileVon(id).length + 1, k), { error } = await db.from('training_teile').insert(x);
     e.target.disabled = false; if (error) { status.textContent = fehlertext(error); return; }
     status.textContent = ''; bib.roh.teile.push(x); merken(); neuerTeil.hidden = true; plus.setAttribute('aria-expanded', 'false'); b.alt = []; if (gross) { waehle(x); feld.setze({}); } else b.an = x.id; malen(); knopfIn(x, 'kopf').focus(); knopfIn(x, 'kopf').scrollIntoView({ block: 'center' });
   } }, icon('plus'), w.name)));
   const plus = el('button', { type: 'button', class: 'plus', 'aria-label': 'Teil hinzufügen', 'aria-expanded': 'false', onclick: () => { neuerTeil.hidden = !neuerTeil.hidden; plus.setAttribute('aria-expanded', String(!neuerTeil.hidden)); if (!neuerTeil.hidden) neuerTeil.scrollIntoView({ block: 'nearest' }); } }, icon('plus'));
-  const plan = [oben, total, speicherStatus(), claudeHinweis(t, () => planen(id)), kurz, sagt, angabenFeld, teile, status,
+  const plan = [oben, total, speicherStatus(), claudeHinweis(t, () => planen(id)), kurz, kurzhilfeFeld(id, () => { angabenStimmen(); malen(); }), sagt, angabenFeld, teile, status,
     el('div', { class: 'fuss' }, neuerTeil, el('div', { class: 'reihe' }, plus, t.vorlage || gross ? el('a', { class: 'knopf voll riesig', href: t.vorlage ? `#training/${id}` : '#' }, 'Fertig') : el('a', { class: 'knopf voll riesig', href: `#platz/${id}` }, 'Auf den Platz')))];
 
   /* Am Computer: Übungen links, Training rechts. Ein Klick setzt die Übung ein und geht zum nächsten offenen Teil. */

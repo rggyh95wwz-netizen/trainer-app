@@ -48,7 +48,7 @@ function claudeFeld() {
 }
 
 /* Öffnet Claude mit einer fertigen Frage. Nur der Tag steht im Link, keine Inhalte und keine Namen. */
-const claudeLink = tag => `https://claude.ai/new?q=${encodeURIComponent(`Plane mit mir das Training vom ${datumLang(tag)} ${tag.slice(0, 4)} in der Trainer-App. Frag mich zuerst nach Thema, Anzahl Personen und Dauer.`)}`;
+const claudeLink = (tag, aendern) => `https://claude.ai/new?q=${encodeURIComponent(`${aendern ? 'Ändere' : 'Plane'} mit mir das Training vom ${datumLang(tag)} ${tag.slice(0, 4)} in der Trainer-App. Frag mich zuerst ${aendern ? 'was anders sein soll' : 'nach Thema, Anzahl Personen und Dauer'}.`)}`;
 
 /* Hinweis beim Training, bis man die Änderung annimmt. */
 function claudeHinweis(t, danach) {
