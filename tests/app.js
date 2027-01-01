@@ -136,7 +136,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   });
 
   /* Übungen */
-  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, video_ab: null, video_bis: null, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
+  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, video_ab: null, video_bis: null, video_extern: false, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
   const viele = () => [
     uebung('a', { titel: 'Rondo 1 gegen 1 <img src=x onerror=alert(1)>', teil: 'sf', fokus: 'TA', skizzen: ['bibliothek/a.svg', 'bibliothek/b.svg'], beschreibung: 'Zeile eins\nZeile zwei', coaching: 'Kopf hoch\nTempo', video: 'https://video.test/1' }),
     uebung('b', { titel: 'Grosses Spiel 11 gegen 11', quelle: 'w' }), uebung('c', { titel: 'Pässe in die Tiefe', beschreibung: 'Danach 1:1 auf das Tor' }),
@@ -176,7 +176,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   });
   /* Nachgestellter Player: meldet sich wie der echte erst nach «listening», kennt seekTo und zählt die Zeit auf Zuruf weiter. */
   const nachbau = `<script>let an = false, t = 0; const sag = (event, info) => an && parent.postMessage(JSON.stringify({ event, info }), '*');
-    window.weiter = s => { t = s; sag('infoDelivery', { currentTime: t }); }; window.ende = () => sag('infoDelivery', { playerState: 0 }); window.fehler = () => sag('onError', 101); window.springe = [];
+    window.weiter = s => { t = s; sag('infoDelivery', { currentTime: t }); }; window.ende = () => sag('infoDelivery', { playerState: 0 }); window.fehler = nr => sag('onError', nr); window.springe = [];
     addEventListener('message', e => { const m = JSON.parse(e.data); if (m.event === 'listening') { an = true; sag('onReady'); } if (m.func === 'seekTo') { springe.push(m.args[0]); weiter(m.args[0]); } });</script>`;
   const mitVideo = mehr => [uebung('y', { titel: 'Rondo', video: 'https://youtu.be/abcdefghijk?rel=0', ...mehr }), uebung('z', { titel: 'Anderes', video: 'https://youtube.com.boese.test/watch?v=abcdefghijk' })];
   await lauf('Video abspielen und Ausschnitt festlegen', { person: inhaber, uebungen: mitVideo(), quellen: quellen() }, async (s, anfragen) => {
@@ -199,8 +199,13 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.reload(); await s.getByText('Ausschnitt 0:12 bis 1:15').waitFor(); await s.getByRole('button', { name: 'Video abspielen' }).click(); await s.waitForFunction(() => !document.querySelector('.video .paar button').disabled);
     assert.deepEqual(['start', 'end'].map(k => aufrufe.at(-1)[0].searchParams.get(k)), ['12', '75']);
     await s.getByRole('button', { name: 'Ganzes Video zeigen' }).click(); await s.getByText('Ganzes Video', { exact: true }).waitFor();
-    await s.frames().find(f => f.url().includes('nocookie')).evaluate(() => fehler()); await s.getByText('nicht abspielen').waitFor();
+    await s.frames().find(f => f.url().includes('nocookie')).evaluate(() => fehler(5)); await s.getByText('nicht abspielen').waitFor();
     assert.equal(await s.getByRole('link', { name: 'Auf YouTube öffnen' }).getAttribute('rel'), 'noopener noreferrer');
+    /* Nur auf YouTube erlaubt: Link statt Player, mit Startzeit */
+    await s.frames().find(f => f.url().includes('nocookie')).evaluate(() => fehler(150)); const link = s.getByRole('link', { name: 'Video auf YouTube ansehen' }); await link.waitFor(); assert.equal(await s.locator('iframe').count(), 0);
+    const start = s.getByLabel('Start ohne Vorspann'); await start.fill('abc'); await s.getByText('Schreib die Zeit so').waitFor(); await start.fill('1:05'); await s.getByText('Gespeichert.', { exact: true }).waitFor(); await bild(s, 'video-extern');
+    assert.equal(await link.getAttribute('href'), 'https://www.youtube.com/watch?v=abcdefghijk&t=65s');
+    await s.reload(); await link.waitFor(); assert.equal(await start.inputValue(), '1:05'); await start.fill(''); assert.equal(await link.getAttribute('href'), 'https://youtu.be/abcdefghijk?rel=0');
     await zuUebungen(s); await s.locator('.karte', { hasText: 'Anderes' }).click(); await s.getByRole('link', { name: 'Video ansehen' }).waitFor(); assert.equal(await s.getByRole('button', { name: 'Video abspielen' }).count(), 0, 'Fremde Adresse bleibt ein Link');
   });
   await lauf('Video für Trainer ohne Knöpfe', { person: { ...inhaber, rolle: 'trainer' }, uebungen: mitVideo({ video_ab: 3 }), quellen: quellen() }, async s => {
@@ -225,8 +230,8 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await lies(paket); await s.getByText('Fertig. 1 neu, insgesamt 1. Vorlagen: 1.').waitFor(); assert.deepEqual(server.skizzen, ['bibliothek/1.svg']);
     await lies(paket); await s.getByText('Fertig. 0 neu').waitFor(); assert.equal(server.skizzen.length, 1, 'Skizze nicht doppelt laden');
     assert.equal(anfragen.find(a => a[0].endsWith('/uebungen') && a[2] === 'POST')[1][0].person, null);
-    const mehr = { ...paket, uebungen: [], vorlagen: [], bilder: { x1: { vorne: ['bibliothek/clip-1.webp', 'bibliothek/schritte-1.jpg'] }, fehlt: { vorne: [] } }, skizzen: { 'bibliothek/clip-1.webp': 'data:image/webp;base64,UklG', 'bibliothek/schritte-1.jpg': 'data:image/jpeg;base64,/9j/' } };
-    for (let i = 0; i < 2; i++) { await lies(mehr); await s.getByText('Neue Bilder bei 1 Übungen.').waitFor(); assert.deepEqual(db.uebungen[0].skizzen, ['bibliothek/clip-1.webp', 'bibliothek/schritte-1.jpg', 'bibliothek/1.svg']); }
+    const mehr = { ...paket, uebungen: [], vorlagen: [], bilder: { x1: { vorne: ['bibliothek/clip-1.webp', 'bibliothek/schritte-1.jpg'], extern: true }, fehlt: { vorne: [] } }, skizzen: { 'bibliothek/clip-1.webp': 'data:image/webp;base64,UklG', 'bibliothek/schritte-1.jpg': 'data:image/jpeg;base64,/9j/' } };
+    for (let i = 0; i < 2; i++) { await lies(mehr); await s.getByText('1 Übungen ergänzt.').waitFor(); assert.deepEqual(db.uebungen[0].skizzen, ['bibliothek/clip-1.webp', 'bibliothek/schritte-1.jpg', 'bibliothek/1.svg']); assert.equal(db.uebungen[0].video_extern, true); }
     const teile = anfragen.filter(a => a[0].endsWith('/training_teile') && a[2] === 'POST'); assert.equal(teile.length, 1, 'Vorlage nicht doppelt füllen'); assert.equal(teile[0][1][0].training_id, 'v1');
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/mehr.png`, fullPage: true });
     await zuUebungen(s); await s.getByText('1 Übung', { exact: true }).waitFor(); assert.equal(await s.locator('.bildkarte img').first().getAttribute('data-pfad'), 'bibliothek/1.svg', 'ruhige Skizze in der Liste');
