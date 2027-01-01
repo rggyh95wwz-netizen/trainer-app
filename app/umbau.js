@@ -61,8 +61,10 @@ function platzieren(w, h, n, platz, belegt, torLinks) {
   return felder;
 }
 const ARTNAME = { k: ['Pylone', 'Pylonen'], t: ['Teller', 'Teller'], m: ['Minitor', 'Minitore'], g: ['5er-Tor', '5er-Tore'], r: ['Ring', 'Ringe'] }, FARBNAME = { r: 'rote', y: 'gelbe', w: 'weisse' };
-/* Pylonen gibt es rot und gelb, flache Teller weiss und rot. Teller dort, wo sie den Ball nicht ablenken sollen: Ecken, Linien, Zonen. Ohne zweites Zeichen ist die Farbe egal. */
-const stueckFuer = (f, alle) => ({ e: ['t', 'w', true], z: ['t', 'r'], '': ['k', 'r', true], r: ['k', 'r'], y: ['k', 'y'], o: alle.has('r') ? ['t', 'r'] : ['k', 'r'], w: ['t', 'w'], b: alle.has('w') ? ['t', 'r'] : ['t', 'w'], p: ['t', 'r'] }[f] || ['k', 'r', true]);
+/* Pylonen gibt es rot und gelb, flache Teller weiss und rot. Ecken von Feldern und Zonen sind immer Pylonen. Teller stehen dort, wo sie den Ball nicht ablenken sollen, zum Beispiel an Linien im Feld. */
+const eckeVon = (A, x, y) => ['f', 'z'].find(art => A.e.some(d => d[0] === art && [d[1], d[3]].some(v => Math.abs(v - x) < .8) && [d[2], d[4]].some(v => Math.abs(v - y) < .8)));
+const ECKE = { f: ['k', 'y', true], z: ['k', 'r', true] };
+const stueckFuer = (f, alle) => ({ e: ['t', 'w', true], z: ['k', 'r', true], '': ['k', 'r', true], r: ['k', 'r'], y: ['k', 'y'], o: alle.has('r') ? ['t', 'r'] : ['k', 'r'], w: ['t', 'w'], b: alle.has('w') ? ['t', 'r'] : ['t', 'w'], p: ['t', 'r'] }[f] || ['k', 'r', true]);
 const passt = (steht, soll) => steht.art === soll.art && (soll.egal || steht.f === soll.f);
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const umbauSekunden = ({ neu, weg, zieh }) => { const s = (l, k, m, g) => l.reduce((a, d) => a + (d.art === 'g' ? g : d.art === 'm' ? m : k), 0), x = s(neu, 3, 15, 20) + s(weg, 2, 5, 10) + s(zieh, 3, 10, 15); return x ? x + 20 : 0; };
@@ -70,7 +72,7 @@ const umbauSekunden = ({ neu, weg, zieh }) => { const s = (l, k, m, g) => l.redu
 /* Was eine Übung auf diesen Feldern braucht. Zu wenig Tore: Pylonentore. */
 function bedarf(A, felder, platz, frei) {
   const dinge = [], farben = new Set(A.e.filter(d => d[0] === 'k').map(d => d[3])); let ersetzt = '';
-  for (const c of felder) for (const [art, x, y, f] of A.e) if ('kgmr'.includes(art)) { const [a, farbe, egal] = art === 'k' ? stueckFuer(f, farben) : [art, art === 'r' ? f : '', true]; dinge.push({ art: a, f: farbe, egal, linie: f === 'e', s: f, x: c.x + x * c.w / (A.b || 1), y: c.y + y * c.h / (A.h || 1) }); }
+  for (const c of felder) for (const [art, x, y, f] of A.e) if ('kgmr'.includes(art)) { const ecke = art === 'k' && eckeVon(A, x, y), [a, farbe, egal] = art !== 'k' ? [art, art === 'r' ? f : '', true] : !ecke ? stueckFuer(f, farben) : 'ry'.includes(f || '-') ? ['k', f] : ECKE[ecke]; dinge.push({ art: a, f: farbe, egal, linie: f === 'e' && !ecke, s: f, x: c.x + x * c.w / (A.b || 1), y: c.y + y * c.h / (A.h || 1) }); }
   for (const [art, name] of [['g', 'Tore'], ['m', 'Minitore']]) {
     let n = dinge.filter(d => d.art === art).length; if (n <= frei[art]) { frei[art] -= n; continue; }
     ersetzt = ersetzt ? 'Tore und Minitore' : name;
@@ -176,7 +178,7 @@ function platzBild(plan, ph, schritt, titel) {
     if (art === 'l') dazu(bild, 'path', { d: `M${a} ${b}L${e} ${f}`, class: 'strich' }); else if (art === 'c') dazu(bild, 'ellipse', { cx: (a + e) / 2, cy: (b + f) / 2, rx: (e - a) / 2, ry: (f - b) / 2, class: 'rasenfeld' }); else dazu(bild, 'rect', { x: a, y: b, width: e - a, height: f - b, class: art === 'z' ? 'rasenfeld zone' : 'rasenfeld' });
   }
   /* Was weiter unten steht, liegt vorne. */
-  const stapel = [], ding = (d, matt) => stapel.push([d.y - ('gmt'.includes(d.art) ? .6 : 0), zeichenAn(d.x, d.y, d.art === 'k' ? pyloneZeichen(d.f) : d.art === 't' ? tellerZeichen(d.f) : d.art === 'r' ? ringZeichen(d.f) : torZeichen(d.art === 'g', d.s), { k: 'kt'.includes(d.art) ? k : 1, matt })]);
+  const stapel = [], ding = (d, matt) => stapel.push([d.y - ('gmt'.includes(d.art) ? .6 : 0), zeichenAn(d.x, d.y, d.art === 'k' ? pyloneZeichen(d.f) : d.art === 't' ? tellerZeichen(d.f) : d.art === 'r' ? ringZeichen(d.f) : torZeichen(d.art === 'g', d.s), { k: d.art === 't' ? k * .78 : d.art === 'k' ? k : 1, matt })]);
   const umbau = schritt === 'umbau', frisch = new Set([...(ph?.neu || []), ...(ph?.zieh || []).map(z => z.nach)]);
   if (umbau) { for (const d of ph.weg) { ding(d, true); dazu(bild, 'path', { d: `M${d.x - 1.2} ${d.y - 1.2}l2.4 2.4m0-2.4l-2.4 2.4`, class: 'kreuz' }); } for (const z of ph.zieh) { dazu(bild, 'path', { d: `M${z.von.x} ${z.von.y}L${z.nach.x} ${z.nach.y}`, class: 'weg' }); dazu(bild, 'circle', { cx: z.von.x, cy: z.von.y, r: .7, class: 'weg' }); } }
   for (const d of schritt === 'aufbau' ? plan.vorher : ph.steht) ding(d, umbau ? !frisch.has(d) : schritt !== 'aufbau' && ph.bloecke.length && !ph.braucht.has(d) && !plan.vorher.includes(d) || schritt === 'teil' && ph.bloecke.length && !ph.braucht.has(d));
