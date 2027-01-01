@@ -11,6 +11,11 @@ function pyloneZeichen(farbe) {
   const [hell, mitte, dunkel] = MATERIALFARBE[farbe] || MATERIALFARBE.r;
   return [oval(.14, .58, 1.15, .28, SCHATTEN, { 'fill-opacity': .25 }), pfad('M-.34-.85Q0-1.06.34-.85L1.08 .2Q1.2 .52.84 .6Q0 .74-.84 .6Q-1.2 .52-1.08 .2Z', mitte, { stroke: dunkel, 'stroke-width': .1, ...RUND }), pfad('M-.34-.62L-.78 .06', 'none', { stroke: hell, 'stroke-width': .2, ...RUND })];
 }
+/* Hoch, zum Umschiessen. */
+function hohePylone() {
+  const [hell, mitte, dunkel] = MATERIALFARBE.r;
+  return [oval(.18, .75, 1.15, .3, SCHATTEN, { 'fill-opacity': .25 }), pfad('M-1.12 .5L-.8 .12H.8L1.12 .5Q1.15 .72 .9 .78Q0 1-.9 .78Q-1.15 .72-1.12 .5Z', mitte, umriss()), pfad('M-.68 .28L-.24-1.8Q-.2-2.05 0-2.05T.24-1.8L.68 .28Q0 .66-.68 .28Z', mitte, umriss()), pfad('M.06-1.9Q.15-1.9 .17-1.74L.58 .25Q.4 .38 .2 .41Z', dunkel, { 'fill-opacity': .6 }), pfad('M-.14-1.6L-.44-.05', 'none', { stroke: hell, 'stroke-width': .17, ...RUND })];
+}
 /* Flach mit Loch, weiss oder rot. */
 function tellerZeichen(farbe) {
   const [, mitte, dunkel] = MATERIALFARBE[farbe] || MATERIALFARBE.w;
