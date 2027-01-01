@@ -33,6 +33,8 @@ insert into public.training_teile (training_id, pos, uebung_id) values ('0000000
 select test.gleich((select count(*) from public.uebungen), 4, 'Inhaberin sieht die ganze Bibliothek');
 select test.verboten($$update public.uebungen set video = 'javascript:alert(1)' where id = 'frei'$$, 'Video ohne https');
 update public.uebungen set video = 'https://video.test/1' where id = 'frei';
+select test.verboten($$update public.uebungen set video_kommentar = 'javascript:alert(1)' where id = 'frei'$$, 'Kommentar ohne https');
+update public.uebungen set video_kommentar = 'https://video.test/2' where id = 'frei';
 update public.uebungen set video_ab = 12, video_bis = 40, video_extern = true where id = 'frei';
 select test.verboten($$update public.uebungen set video_bis = 5 where id = 'frei'$$, 'Ausschnitt endet vor dem Anfang');
 select test.verboten($$update public.uebungen set video_ab = -1 where id = 'frei'$$, 'Ausschnitt vor dem Anfang des Videos');

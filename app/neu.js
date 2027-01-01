@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 20, datum: '2027-01-01', titel: 'Übung und Kommentar getrennt', punkte: ['Das Video oben zeigt nur noch die Übung selbst.', 'Sprechen Trainer über die Übung, steht dieses Video weiter unten bei «Kommentar der Trainer». Es läuft mit Ton.', 'Beide Links kannst du bei «Übung ändern» eintragen.'] },
   { pr: 19, datum: '2027-01-01', titel: 'Videos am richtigen Ort', punkte: ['Beim Einlesen können Videos zur passenden Übung mit Beschreibung und Skizze wechseln.', 'Doppelte Einträge werden zusammengelegt. Trainings, Sterne, Favoriten und Notizen ziehen mit um.'] },
   { pr: 18, datum: '2027-01-01', titel: 'Videos in der Übersicht', punkte: ['Auf der Karte siehst du, ob es ein Video gibt: «Clip», «Video» oder «YouTube».', '«Clip» geht auch ohne Netz, «Video» läuft in der App, «YouTube» öffnet YouTube.', 'Neuer Filter «Video», auch für Übungen ohne Video.'] },
   { pr: 17, datum: '2027-01-01', titel: 'Videos, die nur auf YouTube laufen', punkte: ['Erlaubt der Anbieter ein Video nur auf YouTube, zeigt die App direkt den Link dorthin.', 'Trag bei der Übung die Startzeit ein, dann beginnt das Video nach dem Vorspann.'] },

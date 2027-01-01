@@ -54,6 +54,9 @@ function erfassen(id) {
   const video = el('input', { type: 'url', maxlength: 500, autocomplete: 'off', placeholder: 'https://…', oninput: () => {
     const v = video.value.trim(), gut = !v || /^https:\/\/\S+$/.test(v); videoHinweis.textContent = gut ? '' : 'Der Link muss mit https:// beginnen.'; if (gut) setze({ video: v || null, ...(videoId(v) !== videoId(u.video) ? { video_ab: null, video_bis: null, video_extern: false } : {}) });
   } }); video.value = u.video ?? '';
+  const kommentarHinweis = el('p', { class: 'meldung', role: 'status' }), kommentar = el('input', { type: 'url', maxlength: 500, autocomplete: 'off', placeholder: 'https://…', oninput: () => {
+    const v = kommentar.value.trim(), gut = !v || /^https:\/\/\S+$/.test(v); kommentarHinweis.textContent = gut ? '' : 'Der Link muss mit https:// beginnen.'; if (gut) setze({ video_kommentar: v || null });
+  } }); kommentar.value = u.video_kommentar ?? '';
   const fokus = el('div', { class: 'viere', role: 'group', 'aria-label': 'Fokus' }, ...Object.entries(FOKUS).map(([k, n]) => el('button', { type: 'button', class: 'wahl', 'data-k': k, 'aria-pressed': String(u.fokus === k), onclick: () => {
     setze({ fokus: u.fokus === k ? null : k }); for (const b of fokus.children) b.setAttribute('aria-pressed', String(b.dataset.k === u.fokus));
   } }, n)));
@@ -62,7 +65,7 @@ function erfassen(id) {
     el('div', { class: 'paar' }, beschriftet('e-teil', 'Für welchen Teil', teilWahl(u.teil, teil => setze({ teil }))), zeile('feld', 'Feldgrösse', { placeholder: '20 × 15 m' })),
     el('div', {}, el('span', { class: 'beschriftung' }, 'Fokus'), fokus), skizzenFeld(u), tafelFeld(u, setze),
     text('beschreibung', 'Ablauf'), text('organisation', 'Organisation', 'Gruppen, Feld, Material'), text('coaching', 'Coaching', 'Ein Punkt pro Zeile, das Wichtigste zuerst'), text('variationen', 'Variationen'),
-    beschriftet('e-video', 'Link zu einem Video', video), videoHinweis,
+    beschriftet('e-video', 'Video der Übung (Link)', video), videoHinweis, beschriftet('e-kommentar', 'Video mit Kommentar der Trainer (Link)', kommentar), kommentarHinweis,
     el('details', {}, el('summary', {}, 'Weitere Angaben'), zeile('gruppe', 'Gruppe'), zeile('spielphase', 'Spielphase'))),
   bib.ich.rolle === 'inhaber' && !u.quelle ? el('section', { class: 'kasten' }, schalter('In der Bibliothek, sichtbar für alle Eingeladenen', !u.person, async an => {
     const person = an ? null : bib.ich.id, { data, error } = await db.from('uebungen').update({ person }).eq('id', id).select('id');

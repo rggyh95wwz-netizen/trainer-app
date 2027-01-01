@@ -3,6 +3,7 @@
    Aufbau der Datei: { format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], vorlagen: [{ id, code, titel, …, teile: [] }], skizzen: { 'bibliothek/name.jpg': 'data:image/jpeg;base64,…' } }
    Dazu freiwillig bilder: { 'id der Übung': { vorne: ['bibliothek/clip-1.webp'], weg: [] } }: neue Bilder für bestehende Übungen, zuvorderst. Die übrigen Bilder bleiben. Mit extern: true bleibt das Video ein Link auf YouTube.
    videos: { 'id der Übung': { video, ab, bis, extern } oder null }: Video neu setzen oder wegnehmen. Ein selbst gewählter Ausschnitt desselben Videos bleibt.
+   kommentare: { 'id der Übung': 'https://…' }: Video, in dem Trainer über die Übung sprechen. Ein vorhandenes bleibt.
    doppelt: { 'alte id': 'neue id' }: Der doppelte Eintrag kommt weg. Trainings, Sterne, Favoriten und Notiz des Inhabers ziehen zur neuen Übung um. Die von anderen Personen nicht: nur brauchen, solange niemand sonst dabei ist.
    Sonst bleibt unverändert, was es schon gibt. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
 const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
@@ -66,14 +67,19 @@ async function einlesen(datei, melde) {
     }
   }
   const ok = ({ data, error }, leer) => { if (error || !leer && !data.length) throw error || new Error('nicht gespeichert'); return data; };
-  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
-  if (videos.length || doppelt.length) {
-    const da = new Map((await alle('uebungen', 'id, person, video, video_ab, video_bis, video_extern', 'id')).filter(u => !u.person).map(u => [u.id, u]));
+  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), kommentare = Object.entries(d.kommentare || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
+  if (videos.length || doppelt.length || kommentare.length) {
+    const da = new Map((await alle('uebungen', 'id, person, video, video_ab, video_bis, video_extern, video_kommentar', 'id')).filter(u => !u.person).map(u => [u.id, u]));
     for (const [id, v] of videos) {
       const u = da.get(id); if (!u) continue;
       const gleich = v && videoId(v.video) && videoId(v.video) === videoId(u.video), eigener = gleich && (u.video_ab != null || u.video_bis != null);
       ok(await db.from('uebungen').update({ video: v?.video ?? null, video_ab: eigener ? u.video_ab : v?.ab ?? null, video_bis: eigener ? u.video_bis : v?.bis ?? null, video_extern: !!v?.extern }).eq('id', id).select('id'));
       if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde(`Videos: ${n} von ${videos.length}`);
+    }
+    for (const [id, link] of kommentare) {
+      const u = da.get(id); if (!u || u.video_kommentar) continue;
+      ok(await db.from('uebungen').update({ video_kommentar: link }).eq('id', id).select('id'));
+      if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde('Kommentare werden gespeichert …');
     }
     const wertungen = new Map(doppelt.length ? (await alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id')).map(w => [w.uebung_id, w]) : []);
     for (const [alt, neu] of doppelt) {

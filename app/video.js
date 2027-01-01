@@ -17,18 +17,18 @@ const sekunden = t => { if (!t.trim()) return null; const m = t.trim().match(/^(
 const aussenAdresse = u => { const nr = videoId(u.video); return nr && u.video_ab ? `https://www.youtube.com/watch?v=${nr}&t=${u.video_ab}s` : u.video; };
 const aussenLink = (u, text) => el('a', { class: 'knopf', href: aussenAdresse(u), target: '_blank', rel: 'noopener noreferrer' }, text);
 
-/* aendern: Wer die Übung ändern darf, legt den Ausschnitt fest. */
-function videoFeld(u, aendern) {
+/* aendern: Wer die Übung ändern darf, legt den Ausschnitt fest. gesprochen: Das Video startet mit Ton. */
+function videoFeld(u, aendern, gesprochen) {
   if (!u?.video || u.skizzen.some(istClip)) return null;
   const nr = videoId(u.video);
-  if (!nr) return el('p', {}, aussenLink(u, 'Video ansehen'));
+  if (!nr) return el('p', {}, aussenLink(u, gesprochen ? 'Kommentar ansehen' : 'Video ansehen'));
   if (u.video_extern) return externFeld(u, aendern);
   const feld = el('div', { class: 'video' }), dauerText = el('span', { class: 'leise' }), status = el('p', { class: 'meldung', role: 'status' });
   const beschrifte = () => { dauerText.textContent = ausschnitt(u) ? `Ausschnitt ${ausschnitt(u)}` : 'Ganzes Video'; };
   const laden = () => {
     if (!navigator.onLine) { status.textContent = 'Das Video braucht Internet.'; return; }
-    const ab = u.video_ab ?? 0, frage = new URLSearchParams({ autoplay: 1, mute: 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin, ...(ab ? { start: ab } : {}), ...(u.video_bis ? { end: u.video_bis } : {}) });
-    const rahmen = el('iframe', { class: 'player', title: `Video zu ${u.titel}`, src: `${PLAYER}/embed/${nr}?${frage}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+    const ab = u.video_ab ?? 0, frage = new URLSearchParams({ autoplay: 1, mute: gesprochen ? 0 : 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin, ...(ab ? { start: ab } : {}), ...(u.video_bis ? { end: u.video_bis } : {}) });
+    const rahmen = el('iframe', { class: 'player', title: `${gesprochen ? 'Kommentar' : 'Video'} zu ${u.titel}`, src: `${PLAYER}/embed/${nr}?${frage}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
     let zeit = null, gehoert = false;
     const sende = o => rahmen.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...o }), PLAYER);
     const befehl = (func, ...args) => sende({ event: 'command', func, args });
@@ -64,9 +64,12 @@ function videoFeld(u, aendern) {
     feld.replaceChildren(rahmen, el('div', { class: 'videozeile' }, dauerText, el('a', { href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Auf YouTube öffnen')), status,
       ...(aendern ? [el('p', { class: 'leise' }, 'Lass das Video laufen und tippe am Anfang und am Ende der Übung.'), knoepfe, weg, speicherStatus()] : []));
   };
-  feld.append(el('button', { type: 'button', class: 'zweit videostart', onclick: laden }, icon('spielen'), el('span', {}, 'Video abspielen'), dauerText), status);
+  feld.append(el('button', { type: 'button', class: 'zweit videostart', onclick: laden }, icon('spielen'), el('span', {}, gesprochen ? 'Kommentar abspielen' : 'Video abspielen'), dauerText), status);
   beschrifte(); return feld;
 }
+
+/* Trainer sprechen über die Übung. Steht getrennt vom Video der Übung und zählt nicht als solches. «&t=90» im Link startet bei 1:30. */
+const kommentarFeld = u => !u.video_kommentar ? null : el('section', {}, el('h2', {}, 'Kommentar der Trainer'), videoFeld({ titel: u.titel, skizzen: [], video: u.video_kommentar, video_ab: +u.video_kommentar.match(/[?&]t=(\d{1,5})s?(?:&|$)/)?.[1] || null }, false, true));
 
 /* Der Anbieter erlaubt dieses Video nur auf YouTube. Der Link startet dort, wo die Übung beginnt. */
 function externFeld(u, aendern) {

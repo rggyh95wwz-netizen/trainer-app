@@ -137,7 +137,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   });
 
   /* Übungen */
-  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, video_ab: null, video_bis: null, video_extern: false, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
+  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, video_ab: null, video_bis: null, video_extern: false, video_kommentar: null, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
   const viele = () => [
     uebung('a', { titel: 'Rondo 1 gegen 1 <img src=x onerror=alert(1)>', teil: 'sf', fokus: 'TA', skizzen: ['bibliothek/a.svg', 'bibliothek/b.svg'], beschreibung: 'Zeile eins\nZeile zwei', coaching: 'Kopf hoch\nTempo', video: 'https://video.test/1' }),
     uebung('b', { titel: 'Grosses Spiel 11 gegen 11', quelle: 'w' }), uebung('c', { titel: 'Pässe in die Tiefe', beschreibung: 'Danach 1:1 auf das Tor' }),
@@ -209,6 +209,15 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.reload(); await link.waitFor(); assert.equal(await start.inputValue(), '1:05'); await start.fill(''); assert.equal(await link.getAttribute('href'), 'https://youtu.be/abcdefghijk?rel=0');
     await zuUebungen(s); await s.locator('.karte', { hasText: 'Anderes' }).click(); await s.getByRole('link', { name: 'Video ansehen' }).waitFor(); assert.equal(await s.getByRole('button', { name: 'Video abspielen' }).count(), 0, 'Fremde Adresse bleibt ein Link');
   });
+  await lauf('Kommentar der Trainer getrennt vom Video', { person: inhaber, uebungen: [uebung('k', { titel: 'Rondo', coaching: 'Kopf hoch', video: 'https://youtu.be/abcdefghijk', video_kommentar: 'https://www.youtube.com/watch?v=kommentar11&t=90s' }), uebung('n', { titel: 'Nur Kommentar', video_kommentar: 'https://video.test/k' })], quellen: quellen() }, async s => {
+    const aufrufe = []; await s.context().route('https://www.youtube-nocookie.com/**', r => { aufrufe.push(new URL(r.request().url())); return r.fulfill({ contentType: 'text/html', body: nachbau }); });
+    await anmelden(s); await zuUebungen(s); await s.locator('.karte').nth(1).waitFor(); assert.equal(await s.locator('.videozeichen').count(), 1, 'Ein Kommentar zählt nicht als Video der Übung');
+    await s.locator('.karte', { hasText: 'Rondo' }).click(); await s.getByRole('heading', { name: 'Kommentar der Trainer' }).waitFor(); await bild(s, 'kommentar', true);
+    await s.getByRole('button', { name: 'Kommentar abspielen' }).click(); await s.getByTitle('Kommentar zu Rondo').waitFor(); await s.waitForTimeout(50);
+    assert.deepEqual([aufrufe.length, aufrufe[0].pathname, aufrufe[0].searchParams.get('mute'), aufrufe[0].searchParams.get('start')], [1, '/embed/kommentar11', '0', '90']);
+    assert.equal(await s.getByRole('button', { name: 'Ab hier' }).count(), 0); assert.equal(await s.getByRole('button', { name: 'Video abspielen' }).count(), 1);
+    await zuUebungen(s); await s.locator('.karte', { hasText: 'Nur Kommentar' }).click(); assert.equal(await s.getByRole('link', { name: 'Kommentar ansehen' }).getAttribute('href'), 'https://video.test/k');
+  });
   await lauf('Nach Video filtern', { person: inhaber, uebungen: [...mitVideo(), uebung('e', { titel: 'Extern', video: 'https://youtu.be/abcdefghijk', video_extern: true }), uebung('k', { titel: 'Planke', skizzen: ['bibliothek/clip-1.webp', 'bibliothek/1.svg'], video: 'https://youtu.be/abcdefghijk' }), uebung('n', { titel: 'Nichts' })], quellen: quellen() }, async s => {
     await anmelden(s); await zuUebungen(s); await s.getByText('Filter', { exact: true }).click(); const titel = async v => { await s.getByLabel('Video', { exact: true }).selectOption(v); return (await s.locator('.karte strong').allInnerTexts()).sort(); };
     assert.deepEqual(await titel('mit'), ['Anderes', 'Extern', 'Planke', 'Rondo']); await bild(s, 'video-filter');
@@ -247,15 +256,16 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   });
   const yt = nr => `https://www.youtube.com/watch?v=${nr}`;
   await lauf('Videos zuordnen und Doppelte zusammenlegen', { person: inhaber, quellen: quellen(),
-    uebungen: [uebung('ziel', { video: yt('aaaaaaaaaaa') }), uebung('falsch', { video: yt('bbbbbbbbbbb'), video_ab: 3 }), uebung('eigen', { video: yt('ccccccccccc'), video_ab: 7, video_bis: 9 }), uebung('V-1', { video: yt('ddddddddddd') }), uebung('V-2', {})],
+    uebungen: [uebung('ziel', { video: yt('aaaaaaaaaaa') }), uebung('falsch', { video: yt('bbbbbbbbbbb'), video_ab: 3 }), uebung('eigen', { video: yt('ccccccccccc'), video_ab: 7, video_bis: 9 }), uebung('V-1', { video: yt('ddddddddddd') }), uebung('V-2', { video_kommentar: yt('ggggggggggg') })],
     bewertungen: [{ uebung_id: 'V-1', sterne: 4, favorit_kinder: true, favorit_jugend: false, kommentar: 'Gut' }, { uebung_id: 'ziel', sterne: 2, favorit_kinder: false, favorit_jugend: true, kommentar: 'Alt' }],
     trainings: [{ id: 't1', person: ID, vorlage: false, titel: 'T', datum: '2027-01-02', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }], training_teile: [{ id: 'y1', training_id: 't1', pos: 1, block: 'h1', uebung_id: 'V-1', titel: '', minuten: 15, notiz: '', material: '' }] }, async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Mehr' }).first().click();
-    const lies = async () => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], videos: { ziel: { video: yt('ddddddddddd'), ab: 5, extern: true }, falsch: null, eigen: { video: yt('ccccccccccc'), ab: 1, bis: 2 }, gibtesnicht: null }, doppelt: { 'V-1': 'ziel', 'V-2': 'gibtesnicht' } })) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
+    const lies = async () => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], videos: { ziel: { video: yt('ddddddddddd'), ab: 5, extern: true }, falsch: null, eigen: { video: yt('ccccccccccc'), ab: 1, bis: 2 }, gibtesnicht: null }, kommentare: { ziel: yt('eeeeeeeeeee'), 'V-2': yt('fffffffffff'), gibtesnicht: yt('fffffffffff') }, doppelt: { 'V-1': 'ziel', 'V-2': 'gibtesnicht' } })) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
     await lies(); await s.getByText('0 neu, insgesamt 4. Vorlagen: 0. 3 Übungen ergänzt. 1 doppelte entfernt.').waitFor();
     const u = id => db.uebungen.find(x => x.id === id), v = id => [u(id).video, u(id).video_ab, u(id).video_bis, u(id).video_extern];
     assert.deepEqual(v('ziel'), [yt('ddddddddddd'), 5, null, true]); assert.deepEqual(v('falsch'), [null, null, null, false]);
     assert.deepEqual(v('eigen'), [yt('ccccccccccc'), 7, 9, false], 'eigener Ausschnitt bleibt');
+    assert.deepEqual([u('ziel').video_kommentar, u('V-2').video_kommentar], [yt('eeeeeeeeeee'), yt('ggggggggggg')], 'vorhandener Kommentar bleibt');
     assert.ok(!u('V-1') && u('V-2'), 'nur mit Ziel entfernen'); assert.equal(db.training_teile[0].uebung_id, 'ziel');
     const w = anfragen.find(a => a[0].endsWith('/bewertungen') && a[2] === 'POST')[1]; assert.deepEqual([w.uebung_id, w.sterne, w.favorit_kinder, w.favorit_jugend, w.kommentar], ['ziel', 2, true, true, 'Alt\nGut']);
     await lies(); await s.getByText('3 Übungen ergänzt.', { exact: false }).waitFor(); await s.getByText('1 doppelte entfernt').waitFor({ state: 'detached' });
@@ -264,9 +274,10 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     server.skizzen = []; await anmelden(s); await zuUebungen(s); await s.getByRole('link', { name: 'Neue Übung' }).click();
     await s.getByLabel('Titel').fill(' Dreieck '); await s.getByLabel('Für welchen Teil').selectOption('p1'); await s.getByRole('button', { name: 'Weiter' }).click(); await s.getByLabel('Ablauf').waitFor();
     const u = db.uebungen.at(-1); assert.deepEqual([u.titel, u.teil, u.person, u.quelle], ['Dreieck', 'p1', ID, null]);
-    await s.getByLabel('Coaching').fill('Flach passen\nNachlaufen'); await s.getByRole('button', { name: 'Technik' }).click(); await s.getByLabel('Link zu einem Video').fill('http://x.test'); await s.getByText('muss mit https:// beginnen').waitFor();
+    await s.getByLabel('Coaching').fill('Flach passen\nNachlaufen'); await s.getByRole('button', { name: 'Technik' }).click(); await s.getByLabel('Video der Übung').fill('http://x.test'); await s.getByText('muss mit https:// beginnen').waitFor();
+    await s.getByLabel('Video mit Kommentar').fill('https://x.test/k');
     await s.getByLabel('Titel').fill(''); await s.getByText('bleibt der alte stehen').waitFor(); await s.getByLabel('Titel').fill('Dreieck gross'); await s.locator('.speicher').getByText('Gespeichert.').waitFor();
-    assert.deepEqual([u.titel, u.coaching, u.fokus, u.video], ['Dreieck gross', 'Flach passen\nNachlaufen', 'TE', null]);
+    assert.deepEqual([u.titel, u.coaching, u.fokus, u.video, u.video_kommentar], ['Dreieck gross', 'Flach passen\nNachlaufen', 'TE', null, 'https://x.test/k']);
     const png = Buffer.from(await s.evaluate(() => { const c = document.createElement('canvas'); c.width = 3000; c.height = 1500; return c.toDataURL('image/png').split(',')[1]; }), 'base64');
     await s.getByLabel('Skizze oder Foto').setInputFiles({ name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }); await s.getByText('kann die App nicht lesen').waitFor();
     await s.getByLabel('Skizze oder Foto').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: png }); await s.getByText('Skizze gespeichert.').waitFor();
