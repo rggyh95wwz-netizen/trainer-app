@@ -165,7 +165,7 @@ function planen(id) {
         gross ? null : el('button', { type: 'button', class: 'tauschen', onclick: () => { waehle(x); plaetze.delete(`#planen/${id}/${n}`); location.hash = `planen/${id}/${n}`; } }, u ? 'Tauschen' : 'Übung wählen')),
       x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null,
       el('details', { open: b.anpassen === n, ontoggle: e => { if (e.target.open) b.anpassen = n; else if (b.anpassen === n) b.anpassen = null; } }, el('summary', {}, 'Anpassen'),
-        u ? el('p', {}, el('a', { class: 'verweis', href: `#planen/${id}/${n}/${encodeURIComponent(u.id)}` }, 'Übung ansehen')) : null,
+        u ? el('p', { class: 'zeile' }, el('a', { class: 'verweis', href: `#planen/${id}/${n}/${encodeURIComponent(u.id)}` }, 'Übung ansehen'), el('a', { class: 'verweis', href: `#tafel/${id}/${n}` }, 'Taktiktafel')) : null,
         beschriftet(`min-${n}`, 'Minuten', minuten), el('p', { class: 'leise' }, 'Mit 0 Minuten gehört der Teil zum Teil davor, zum Beispiel ein zweites Feld.'),
         beschriftet(`t-${n}`, 'Titel', name), beschriftet(`mat-${n}`, 'Material', text('material', true)), beschriftet(`not-${n}`, 'Notiz', text('notiz', true)),
         ...[['coaching', 'Coaching'], ['beschreibung', 'Ablauf'], ['organisation', 'Organisation'], ['variationen', 'Variationen']].map(([f, l]) => beschriftet(`${f}-${n}`, l, text(f))),

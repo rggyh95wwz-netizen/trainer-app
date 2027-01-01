@@ -33,6 +33,9 @@ insert into public.training_teile (training_id, pos, uebung_id) values ('0000000
 select test.gleich((select count(*) from public.uebungen), 4, 'Inhaberin sieht die ganze Bibliothek');
 select test.verboten($$update public.uebungen set video = 'javascript:alert(1)' where id = 'frei'$$, 'Video ohne https');
 update public.uebungen set video = 'https://video.test/1' where id = 'frei';
+select test.verboten($$update public.uebungen set aufstellung = 'x' where id = 'frei'$$, 'Unbekannte Aufstellung');
+select test.verboten($$update public.uebungen set gruppe_a = 0 where id = 'frei'$$, 'Gruppe ohne Personen');
+update public.uebungen set aufstellung = 'ring', gruppe_a = 4, gruppe_b = 2, material = '4 Hütchen' where id = 'frei';
 reset role;
 
 -- Ben
@@ -56,6 +59,7 @@ select test.verboten($$insert into public.uebungen (id, person, titel) values ('
 select test.verboten($$update public.uebungen set person = null where id = 'ben1'$$, 'Eigene Übung in die Bibliothek schieben');
 select test.verboten($$update public.uebungen set titel = 'X' where id = 'frei'$$, 'Bibliothek ändern');
 select test.verboten($$update public.uebungen set gesperrt = true where id = 'frei'$$, 'Übung sperren als Trainer');
+select test.verboten($$update public.uebungen set gruppe_a = 3 where id = 'frei'$$, 'Tafel der Bibliothek ändern');
 select test.verboten($$update public.quellen set gesperrt = true$$, 'Quelle sperren als Trainer');
 select test.verboten($$insert into storage.objects (bucket_id, name) values ('skizzen', 'bibliothek/x.jpg')$$, 'Skizze in die Bibliothek laden');
 select test.verboten($$delete from public.trainings where fuer_alle$$, 'Vorlage löschen');

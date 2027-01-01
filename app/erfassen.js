@@ -3,7 +3,7 @@
    Eigene Übungen ändert jede Person selbst, die Bibliothek nur der Inhaber. Die Datenbank prüft das nochmals. */
 const darfUebung = u => darfAendern() && (u.person === bib.ich.id || !u.person && bib.ich.rolle === 'inhaber');
 const neueUebungLink = auswahl => auswahl || !darfAendern() ? null : el('p', {}, el('a', { class: 'knopf', href: '#erfassen' }, icon('plus'), 'Neue Übung'));
-const leereUebung = mehr => ({ id: neueId(), person: bib.ich.id, quelle: null, titel: '', teil: null, fokus: null, gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, gesperrt: false, ...mehr });
+const leereUebung = mehr => ({ id: neueId(), person: bib.ich.id, quelle: null, titel: '', teil: null, fokus: null, gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
 
 async function uebungAnlegen(u) {
   const { error } = await db.from('uebungen').insert(u);
@@ -60,7 +60,7 @@ function erfassen(id) {
   zeige(oben, el('div', { class: 'zeile' }, speicherStatus(), zurueck), el('div', { class: 'felder' },
     beschriftet('e-titel', 'Titel', name), hinweis,
     el('div', { class: 'paar' }, beschriftet('e-teil', 'Für welchen Teil', teilWahl(u.teil, teil => setze({ teil }))), zeile('feld', 'Feldgrösse', { placeholder: '20 × 15 m' })),
-    el('div', {}, el('span', { class: 'beschriftung' }, 'Fokus'), fokus), skizzenFeld(u),
+    el('div', {}, el('span', { class: 'beschriftung' }, 'Fokus'), fokus), skizzenFeld(u), tafelFeld(u, setze),
     text('beschreibung', 'Ablauf'), text('organisation', 'Organisation', 'Gruppen, Feld, Material'), text('coaching', 'Coaching', 'Ein Punkt pro Zeile, das Wichtigste zuerst'), text('variationen', 'Variationen'),
     beschriftet('e-video', 'Link zu einem Video', video), videoHinweis,
     el('details', {}, el('summary', {}, 'Weitere Angaben'), zeile('gruppe', 'Gruppe'), zeile('spielphase', 'Spielphase'))),

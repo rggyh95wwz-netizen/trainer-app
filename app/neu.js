@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 9, datum: '2027-01-01', titel: 'Taktiktafel', punkte: ['Zeigt für deine Anzahl Personen, wie viele Felder es braucht und wer abwechselt.', 'Die Packliste zählt Material und Leibchen mit.', 'Angaben dazu ergänzt du bei der Übung. Steht «4 gegen 2» im Titel, geht es von selbst.'] },
   { pr: 8, datum: '2027-01-01', titel: 'Eigene Übungen', punkte: ['Neue Übungen erfassen, mit Skizze oder Foto.', 'Übungen ändern, kopieren und löschen.', 'Eigene Übungen findest du über den Filter «Meine Auswahl».'] },
   { pr: 7, datum: '2027-01-01', titel: 'Face ID und «Was ist neu»', punkte: ['Anmelden mit Face ID oder Fingerabdruck. Einrichten unter «Mehr».', 'Unten auf der Seite steht, welcher Stand läuft und seit wann.', 'Diese Liste zeigt alle Änderungen, die neuste zuoberst.'] },
   { pr: 6, datum: '2026-12-30', titel: 'Neues Design', punkte: ['Woche auf einen Blick, hell und dunkel.', 'Planen auf der Zeitachse, mit Vorschlägen und Rückgängig.', 'Neue Ansicht für den Platz, Packliste und Rückblick.', 'Übungen als Wand aus Skizzen.'] },

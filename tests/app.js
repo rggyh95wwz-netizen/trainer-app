@@ -122,7 +122,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   });
 
   /* Übungen */
-  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, gesperrt: false, ...mehr });
+  const uebung = (id, mehr) => ({ id, person: null, quelle: 'v', titel: `Übung ${id}`, teil: 'ue', fokus: 'TE', gruppe: null, typ: null, spielphase: null, feld: null, beschreibung: '', organisation: '', coaching: '', variationen: '', skizzen: [], video: null, gesperrt: false, aufstellung: null, gruppe_a: null, gruppe_b: null, material: '', ...mehr });
   const viele = () => [
     uebung('a', { titel: 'Rondo 1 gegen 1 <img src=x onerror=alert(1)>', teil: 'sf', fokus: 'TA', skizzen: ['bibliothek/a.svg', 'bibliothek/b.svg'], beschreibung: 'Zeile eins\nZeile zwei', coaching: 'Kopf hoch\nTempo', video: 'https://video.test/1' }),
     uebung('b', { titel: 'Grosses Spiel 11 gegen 11', quelle: 'w' }), uebung('c', { titel: 'Pässe in die Tiefe', beschreibung: 'Danach 1:1 auf das Tor' }),
@@ -266,6 +266,18 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('button', { name: 'Pumpe' }).click(); await s.getByLabel('Dazu packen').fill('10 Bälle'); await s.getByRole('button', { name: 'Hinzufügen' }).click(); await s.getByText('Noch 3 von 4').waitFor(); await bild(s, 'einpacken');
     await s.getByRole('button', { name: 'Leibchen entfernen' }).click(); await s.getByText('Noch 2 von 3').waitFor(); await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.training_teile[0].material, 'Hütchen\nPumpe\n10 Bälle');
     await s.reload(); await s.getByText('Noch 2 von 3').waitFor(); assert.equal(await s.getByRole('button', { name: 'Hütchen', exact: true }).getAttribute('aria-pressed'), 'true', 'Haken bleibt');
+  });
+  await lauf('Taktiktafel', (() => { const p = plan(); p.uebungen[2].titel = '4 gegen 2 im Quadrat'; p.uebungen[2].material = '4 Hütchen, Pumpe'; p.uebungen[1].titel = 'Passfolge'; p.training_teile[3].uebung_id = 'b'; return p; })(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Tafel' }).click(); await s.getByRole('heading', { name: 'Fangen' }).waitFor(); await s.getByText('keine Übung aus der Sammlung').waitFor();
+    const text = s.locator('#tafel-text'), weiter = () => s.getByRole('link', { name: 'Nächster Teil' }).click(), gut = async t => { await s.waitForFunction(x => document.querySelector('#tafel-text')?.textContent === x, t); };
+    await weiter(); await gut('7 Felder, niemand steht draussen'); await s.getByText('Aus dem Titel geschätzt').waitFor(); await s.getByRole('button', { name: 'Eine Person mehr' }).click(); await gut('7 Felder, 1 wechselt ab'); await bild(s, 'tafel-viele');
+    await weiter(); await gut('2 Felder, 3 wechseln ab'); await s.getByText('Material: 8 Hütchen, Pumpe').waitFor(); await s.getByRole('button', { name: 'Eine Person mehr' }).click(); await gut('3 Felder, niemand steht draussen'); await bild(s, 'tafel-ring');
+    await weiter(); await s.getByRole('button', { name: '4 gegen 4' }).click(); await gut('2 Felder, niemand steht draussen'); assert.equal(await s.locator('.tafel circle').count(), 16); await bild(s, 'tafel-spiel');
+    await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual([db.trainings[0].anzahl, db.uebungen[1].aufstellung, db.uebungen[1].gruppe_a, db.uebungen[1].gruppe_b], [16, 'spiel', 4, 4]);
+    await s.goto(`${adresse}#einpacken/t1`); await s.getByText('Gerechnet für 16 Personen').waitFor(); await s.getByRole('button', { name: '12 Hütchen' }).waitFor(); assert.equal(await s.getByRole('button', { name: 'Hütchen', exact: true }).count(), 0); await bild(s, 'einpacken-tafel');
+    await s.goto(`${adresse}#erfassen/b`); await s.getByLabel('Aufstellung').selectOption('lauf'); await s.getByLabel('Gruppe oder Team A').fill('5'); await s.getByText('mit 14 Personen aus: 2 Bahnen').waitFor(); await s.getByLabel('Material pro Feld').fill('5 Stangen'); await bild(s, 'tafel-angaben', true);
+    await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual([db.uebungen[1].aufstellung, db.uebungen[1].gruppe_a, db.uebungen[1].material], ['lauf', 5, '5 Stangen']);
+    await s.goto(`${adresse}#einpacken/t1`); await s.getByRole('button', { name: '15 Stangen' }).waitFor();
   });
   await lauf('Aus Vorlage starten und löschen', plan(), async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('button', { name: 'Freitag, 8. Januar' }).click(); await s.getByRole('link', { name: 'Aus Vorlage' }).click(); await s.getByText('Vorlage eins').click(); assert.equal(await s.getByRole('link', { name: 'Ändern' }).count(), 0, 'fremde Vorlage nicht ändern');
