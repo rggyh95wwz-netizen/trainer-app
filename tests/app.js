@@ -65,8 +65,9 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
         if (art === 'GET') { const ab = +(u.searchParams.get('offset') || 0), teil = tabelle.slice(ab, ab + 1000); return json(200, teil, { 'content-range': `${ab}-${ab + teil.length - 1}/${tabelle.length}` }); }
         if (schreibfehler) return json(403, { code: '42501', message: 'permission denied' });
         const z = tabelle.find(x => `eq.${x.id}` === u.searchParams.get('id'));
-        if (art === 'PATCH' && u.searchParams.has('uebung_id')) { const da = tabelle.filter(x => `eq.${x.uebung_id}` === u.searchParams.get('uebung_id')); da.forEach(x => Object.assign(x, daten)); return json(200, da.map(x => ({ id: x.id }))); }
+        if (art === 'PATCH' && u.searchParams.has('uebung_id')) { const da = tabelle.filter(x => `eq.${x.uebung_id}` === u.searchParams.get('uebung_id') && (!u.searchParams.has('titel') || `eq.${x.titel}` === u.searchParams.get('titel'))); da.forEach(x => Object.assign(x, daten)); return json(200, da.map(x => ({ id: x.id }))); }
         if (art === 'PATCH') { Object.assign(z, daten); return json(200, [{ id: z?.id }]); }
+        if (art === 'DELETE' && /^in\./.test(u.searchParams.get('id'))) { const ids = u.searchParams.get('id').slice(4, -1).split(','), da = tabelle.filter(x => ids.includes(x.id)); da.forEach(x => tabelle.splice(tabelle.indexOf(x), 1)); return json(200, da.map(x => ({ id: x.id }))); }
         if (art === 'DELETE') { tabelle.splice(tabelle.indexOf(z), 1); if (tabelle === trainings) tabellen.training_teile = tabellen.training_teile.filter(x => x.training_id !== z.id); return json(200, [{ id: z?.id }]); }
         if (tabelle !== bewertungen) for (const n of [daten].flat()) if (!tabelle.some(x => x.id === n.id)) tabelle.push(n);
         return json(201, []);
@@ -258,15 +259,16 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   await lauf('Videos zuordnen und Doppelte zusammenlegen', { person: inhaber, quellen: quellen(),
     uebungen: [uebung('ziel', { video: yt('aaaaaaaaaaa') }), uebung('falsch', { video: yt('bbbbbbbbbbb'), video_ab: 3 }), uebung('eigen', { video: yt('ccccccccccc'), video_ab: 7, video_bis: 9 }), uebung('V-1', { video: yt('ddddddddddd') }), uebung('V-2', { video_kommentar: yt('ggggggggggg') })],
     bewertungen: [{ uebung_id: 'V-1', sterne: 4, favorit_kinder: true, favorit_jugend: false, kommentar: 'Gut' }, { uebung_id: 'ziel', sterne: 2, favorit_kinder: false, favorit_jugend: true, kommentar: 'Alt' }],
-    trainings: [{ id: 't1', person: ID, vorlage: false, titel: 'T', datum: '2027-01-02', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }], training_teile: [{ id: 'y1', training_id: 't1', pos: 1, block: 'h1', uebung_id: 'V-1', titel: '', minuten: 15, notiz: '', material: '' }] }, async (s, anfragen, db) => {
+    trainings: [{ id: 't1', person: ID, vorlage: false, titel: 'T', datum: '2027-01-02', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }], training_teile: [{ id: 'y1', training_id: 't1', pos: 1, block: 'h1', uebung_id: 'V-1', titel: '', minuten: 15, notiz: '', material: '' }, { id: 'y2', training_id: 't1', pos: 2, block: 'h2', uebung_id: 'V-1', titel: 'Meiner', minuten: 15, notiz: '', material: '' }] }, async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Mehr' }).first().click();
-    const lies = async () => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], videos: { ziel: { video: yt('ddddddddddd'), ab: 5, extern: true }, falsch: null, eigen: { video: yt('ccccccccccc'), ab: 1, bis: 2 }, gibtesnicht: null }, kommentare: { ziel: yt('eeeeeeeeeee'), 'V-2': yt('fffffffffff'), gibtesnicht: yt('fffffffffff') }, doppelt: { 'V-1': 'ziel', 'V-2': 'gibtesnicht' } })) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
+    const lies = async () => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'trainer-app-uebungen-1', quellen: [], uebungen: [], videos: { ziel: { video: yt('ddddddddddd'), ab: 5, extern: true }, falsch: null, eigen: { video: yt('ccccccccccc'), ab: 1, bis: 2 }, gibtesnicht: null }, kommentare: { ziel: yt('eeeeeeeeeee'), 'V-2': yt('fffffffffff'), gibtesnicht: yt('fffffffffff') }, texte: { ziel: { titel: 'Zusammen', variationen: '3 gegen 3' }, gibtesnicht: { titel: 'x' } }, doppelt: { 'V-1': 'ziel', 'V-2': 'gibtesnicht' } })) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
     await lies(); await s.getByText('0 neu, insgesamt 4. Vorlagen: 0. 3 Übungen ergänzt. 1 doppelte entfernt.').waitFor();
     const u = id => db.uebungen.find(x => x.id === id), v = id => [u(id).video, u(id).video_ab, u(id).video_bis, u(id).video_extern];
     assert.deepEqual(v('ziel'), [yt('ddddddddddd'), 5, null, true]); assert.deepEqual(v('falsch'), [null, null, null, false]);
     assert.deepEqual(v('eigen'), [yt('ccccccccccc'), 7, 9, false], 'eigener Ausschnitt bleibt');
     assert.deepEqual([u('ziel').video_kommentar, u('V-2').video_kommentar], [yt('eeeeeeeeeee'), yt('ggggggggggg')], 'vorhandener Kommentar bleibt');
-    assert.ok(!u('V-1') && u('V-2'), 'nur mit Ziel entfernen'); assert.equal(db.training_teile[0].uebung_id, 'ziel');
+    assert.ok(!u('V-1') && u('V-2'), 'nur mit Ziel entfernen'); assert.deepEqual(db.training_teile.map(x => [x.uebung_id, x.titel]), [['ziel', 'Übung V-1'], ['ziel', 'Meiner']], 'der bisherige Titel bleibt im Training stehen');
+    assert.deepEqual([u('ziel').titel, u('ziel').variationen, u('ziel').beschreibung], ['Zusammen', '3 gegen 3', '']);
     const w = anfragen.find(a => a[0].endsWith('/bewertungen') && a[2] === 'POST')[1]; assert.deepEqual([w.uebung_id, w.sterne, w.favorit_kinder, w.favorit_jugend, w.kommentar], ['ziel', 2, true, true, 'Alt\nGut']);
     await lies(); await s.getByText('3 Übungen ergänzt.', { exact: false }).waitFor(); await s.getByText('1 doppelte entfernt').waitFor({ state: 'detached' });
   });
