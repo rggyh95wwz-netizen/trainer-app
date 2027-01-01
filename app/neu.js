@@ -1,0 +1,27 @@
+'use strict';
+/* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
+   Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
+const NEUERUNGEN = [
+  { pr: 7, datum: '2027-01-01', titel: 'Was ist neu', punkte: ['Unten auf der Seite steht, welcher Stand läuft und seit wann.', 'Diese Liste zeigt alle Änderungen, die neuste zuoberst.'] },
+  { pr: 6, datum: '2026-12-30', titel: 'Neues Design', punkte: ['Woche auf einen Blick, hell und dunkel.', 'Planen auf der Zeitachse, mit Vorschlägen und Rückgängig.', 'Neue Ansicht für den Platz, Packliste und Rückblick.', 'Übungen als Wand aus Skizzen.'] },
+  { pr: 5, datum: '2026-12-30', titel: 'Trainings planen', punkte: ['Trainings planen, auch aus Vorlagen.', 'Ansicht für den Platz mit Uhr und Ton.', 'Läuft auch ohne Netz.'] },
+  { pr: 4, datum: '2026-12-30', titel: 'Übungen finden', punkte: ['Suchen, filtern, ansehen und bewerten.', 'Übungen und Quellen sperren.', 'Übungen einlesen.'] },
+  { pr: 3, datum: '2026-12-30', titel: 'Anmeldung mit Code', punkte: ['Der Code kommt per E-Mail.'] },
+  { pr: 2, datum: '2026-12-30', titel: 'Datenbank verbunden', punkte: ['Testversion und richtige App haben je eine eigene Datenbank.'] },
+  { pr: 1, datum: '2026-12-30', titel: 'Fundament', punkte: ['Zugang nur für eingeladene Personen.'] },
+];
+const IST_TEST = window.UMGEBUNG === 'test';
+const zeitpunkt = new Date(window.STAND);
+const standText = () => `${IST_TEST ? 'Testversion' : `Version ${window.VERSION}`} · PR ${NEUERUNGEN[0].pr}${isNaN(zeitpunkt) ? '' : ` · ${zeitpunkt.toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}`}`;
+/* Vor der Anmeldung nur Text, danach führt die Zeile zur Liste. */
+const fuss = drin => $('#version').replaceChildren(drin ? el('a', { href: '#neu' }, standText()) : standText());
+
+function neuZeigen() {
+  const nurTest = n => IST_TEST && window.IM_BETRIEB && n.pr > window.IM_BETRIEB;
+  zeige(kopf('Was ist neu', '#mehr', 'Mehr'),
+    el('section', { class: 'kasten' }, el('h2', {}, 'Dieser Stand'), el('p', {}, standText()),
+      IST_TEST && window.IM_BETRIEB ? el('p', { class: 'leise' }, `In der richtigen App läuft Version ${window.BETRIEB_VERSION} mit PR ${window.IM_BETRIEB}.`) : null),
+    ...NEUERUNGEN.map(n => el('section', { class: 'kasten' }, el('h2', {}, n.titel),
+      el('p', { class: 'leise' }, `PR ${n.pr} · ${new Date(`${n.datum}T12:00`).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric' })}${nurTest(n) ? ' · erst in der Testversion' : ''}`),
+      el('ul', {}, ...n.punkte.map(p => el('li', {}, p))))));
+}

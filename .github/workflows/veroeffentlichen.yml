@@ -11,10 +11,18 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: veroeffentlichen
+  group: veroeffentlichen-${{ github.ref_type }}
 jobs:
+  # GitHub liefert nur von main aus. Ein neuer Tag stösst darum denselben Ablauf auf main an, der den Tag mitnimmt.
+  anstossen:
+    if: ${{ github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions: { actions: write }
+    steps:
+      - run: gh workflow run veroeffentlichen.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: '${{ github.token }}' }
   veroeffentlichen:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && github.ref_type != 'tag' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

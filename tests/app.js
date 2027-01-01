@@ -9,6 +9,9 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   const huelle = fs.readFileSync(path.join(APP, 'sw.js'), 'utf8');
   for (const m of fs.readFileSync(path.join(APP, 'index.html'), 'utf8').matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(huelle.includes(`'${m[1]}'`), `${m[1]} fehlt in sw.js`);
   for (const m of fs.readFileSync(path.join(APP, 'app.css'), 'utf8').matchAll(/url\(([^)]+)\)/g)) assert.ok(huelle.includes(`'${m[1]}'`), `${m[1]} fehlt in sw.js`);
+  const nummern = [...fs.readFileSync(path.join(APP, 'neu.js'), 'utf8').matchAll(/\{ pr: (\d+),/g)].map(m => +m[1]);
+  assert.deepEqual(nummern, [...new Set(nummern)].sort((a, b) => b - a), 'neu.js: neuster Pull Request zuoberst');
+  if (process.env.PR_NR) assert.equal(nummern[0], +process.env.PR_NR, 'Eintrag für diesen Pull Request fehlt zuoberst in app/neu.js');
   const server = http.createServer((q, a) => {
     const f = path.join(APP, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
     if (!f.startsWith(APP) || !fs.existsSync(f)) return a.writeHead(404).end();
@@ -69,6 +72,14 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('button', { name: 'Code anfordern' }).click();
     await s.getByLabel('Code').fill('123 456'); await s.getByRole('button', { name: 'Anmelden' }).click();
   };
+
+  await lauf('Was ist neu', { person: { name: 'Anna', rolle: 'trainer', aktiv: true } }, async s => {
+    const zeile = s.locator('#version'); await s.getByLabel('E-Mail-Adresse').waitFor();
+    assert.match(await zeile.innerText(), new RegExp(`^Testversion · PR ${nummern[0]}`)); assert.equal(await zeile.locator('a').count(), 0);
+    await anmelden(s); await zeile.getByRole('link').click(); await s.getByRole('heading', { name: 'Was ist neu' }).first().waitFor();
+    assert.equal(await s.locator('.kasten ul').count(), nummern.length); await bild(s, 'neu');
+    await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByRole('link', { name: 'Änderungen ansehen' }).click(); await s.getByRole('heading', { name: 'Dieser Stand' }).waitFor();
+  });
 
   await lauf('Anmelden, neu laden und abmelden', { person: { name: '<b>Anna</b>', rolle: 'inhaber', aktiv: true } }, async (s, anfragen) => {
     await anmelden(s);
