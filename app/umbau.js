@@ -164,7 +164,7 @@ function wenigerUmbau(id, plan) {
   return best;
 }
 
-const TEAMFARBE = { r: '#C81E2B', b: '#2563EB', y: '#FFD400', w: '#fff', o: '#FF8A1F', g: '#0B7A3B', t: '#FFD400' }, HUTFARBE = { r: '#E5342B', y: '#FFE03A', w: '#fff', b: '#2F6FE0', o: '#FF8A1F' };
+const TEAMFARBE = { r: '#C81E2B', b: '#2563EB', y: '#FFD400', w: '#fff', o: '#FF8A1F', g: '#0B7A3B', t: '#FFD400' };
 function platzBild(plan, ph, schritt, titel) {
   const [, W, H] = PLATZ[plan.platz.teil], k = W > 60 ? 1.35 : 1, bild = form('svg', { viewBox: `-3.5 -3 ${W + 5.5} ${H + 5}`, class: 'umbaubild', role: 'img', 'aria-label': titel }), dazu = (ziel, ...e) => ziel.append(form(...e));
   for (let x = -6; x < W + 4; x += 12) dazu(bild, 'rect', { x, y: -6, width: 6, height: H + 10, class: 'streifen' });
@@ -175,14 +175,13 @@ function platzBild(plan, ph, schritt, titel) {
     const [a, b] = pos(c, B.D, x1, y1), [e, f] = pos(c, B.D, x2, y2);
     if (art === 'l') dazu(bild, 'path', { d: `M${a} ${b}L${e} ${f}`, class: 'strich' }); else if (art === 'c') dazu(bild, 'ellipse', { cx: (a + e) / 2, cy: (b + f) / 2, rx: (e - a) / 2, ry: (f - b) / 2, class: 'rasenfeld' }); else dazu(bild, 'rect', { x: a, y: b, width: e - a, height: f - b, class: art === 'z' ? 'rasenfeld zone' : 'rasenfeld' });
   }
-  const ding = (d, matt) => { const g = form('g', { transform: `translate(${d.x.toFixed(2)} ${d.y.toFixed(2)})`, class: matt ? 'matt' : '' });
-    if (d.art === 'k') dazu(g, 'path', { d: 'M0-.95L.95.75H-.95z', transform: `scale(${k})`, fill: HUTFARBE[d.f], class: 'hut' }); else if (d.art === 't') { dazu(g, 'ellipse', { rx: k, ry: .62 * k, fill: HUTFARBE[d.f], class: 'hut' }); dazu(g, 'ellipse', { rx: .35 * k, ry: .2 * k, fill: '#14201A' }); } else if (d.art === 'r') dazu(g, 'circle', { r: 1, fill: 'none', stroke: HUTFARBE[d.f] || '#FFE03A', 'stroke-width': .35 });
-    else { const l = d.art === 'g' ? 5 : 2.2, tief = d.art === 'g' ? 1.8 : 1.2, hoch = 'lr'.includes(d.s), um = { l: [-tief, 0], r: [0, 0], o: [0, -tief], u: [0, 0] }[d.s] || [0, 0]; dazu(g, 'rect', { x: hoch ? um[0] : -l / 2, y: hoch ? -l / 2 : um[1], width: hoch ? tief : l, height: hoch ? l : tief, class: 'umbautor' }); }
-    bild.append(g); };
+  /* Was weiter unten steht, liegt vorne. */
+  const stapel = [], ding = (d, matt) => stapel.push([d.y - ('gmt'.includes(d.art) ? .6 : 0), zeichenAn(d.x, d.y, d.art === 'k' ? pyloneZeichen(d.f) : d.art === 't' ? tellerZeichen(d.f) : d.art === 'r' ? ringZeichen(d.f) : torZeichen(d.art === 'g', d.s), { k: 'kt'.includes(d.art) ? k : 1, matt })]);
   const umbau = schritt === 'umbau', frisch = new Set([...(ph?.neu || []), ...(ph?.zieh || []).map(z => z.nach)]);
   if (umbau) { for (const d of ph.weg) { ding(d, true); dazu(bild, 'path', { d: `M${d.x - 1.2} ${d.y - 1.2}l2.4 2.4m0-2.4l-2.4 2.4`, class: 'kreuz' }); } for (const z of ph.zieh) { dazu(bild, 'path', { d: `M${z.von.x} ${z.von.y}L${z.nach.x} ${z.nach.y}`, class: 'weg' }); dazu(bild, 'circle', { cx: z.von.x, cy: z.von.y, r: .7, class: 'weg' }); } }
   for (const d of schritt === 'aufbau' ? plan.vorher : ph.steht) ding(d, umbau ? !frisch.has(d) : schritt !== 'aufbau' && ph.bloecke.length && !ph.braucht.has(d) && !plan.vorher.includes(d) || schritt === 'teil' && ph.bloecke.length && !ph.braucht.has(d));
-  if (schritt === 'teil') for (const B of ph.bloecke) for (const c of B.felder) for (const [art, x, y, f, ball] of B.D.e) if (art === 'p') { const [a, b] = pos(c, B.D, x, y); dazu(bild, 'circle', { cx: a, cy: b, r: .95 * k, fill: TEAMFARBE[f] || '#fff', class: 'hut' }); if (ball) dazu(bild, 'circle', { cx: a + 1.1 * k, cy: b + .8 * k, r: .5 * k, fill: '#fff', class: 'hut' }); }
+  if (schritt === 'teil') for (const B of ph.bloecke) for (const c of B.felder) for (const [art, x, y, f, ball] of B.D.e) if (art === 'p') { const [a, b] = pos(c, B.D, x, y); stapel.push([b + .9, zeichenAn(a, b, kindZeichen(TEAMFARBE[f] || '#fff'), { k: .9 * k })]); if (ball) stapel.push([b + 1, zeichenAn(a + 1.2 * k, b + .8 * k, ballZeichen(), { k })]); }
+  bild.append(...stapel.sort((a, b) => a[0] - b[0]).map(q => q[1]), ...bild.querySelectorAll('.kreuz'));
   return bild;
 }
 const zaehlen = l => ['g', 'm', 'k', 't', 'r'].map(a => [a, l.filter(d => d.art === a).length]).filter(([, n]) => n).map(([a, n]) => `${n} ${ARTNAME[a][n === 1 ? 0 : 1]}`).join(', ');
