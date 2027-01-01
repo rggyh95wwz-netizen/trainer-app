@@ -14,6 +14,7 @@ const ANLEITUNG = `Trainer-App: Übungssammlung und Trainings einer Person, die 
 Ein Training besteht aus Teilen in dieser Reihenfolge: p1 Aufwärmen (12 Min.), p2 Aktivierung (8), p3 Explosivität (10), h1 Hauptteil 1 (15), h2 Hauptteil 2 (15), sp Spiel (20), au Ausklang (5), zusammen etwa 90 Minuten. Ein Teil mit 0 Minuten läuft gleichzeitig mit dem Teil davor, zum Beispiel ein zweites Feld.
 Bereich der Übungen: p1, p2, p3 wie oben, sf Spielform, ue Übung, spiel Spiel, aus Ausklang, ein Einleitung. Fokus: TE Technik, TA Taktik, PE Persönlichkeit, AT Athletik.
 Nimm Übungen aus der Sammlung (uebungen_suchen) statt neue zu erfinden. Lies die Übungen, die du vorschlägst, vorher mit uebungen_lesen. Achte darauf, dass die Gruppengrössen zur Anzahl Personen passen und wenig umgebaut werden muss.
+Manche Übungen sind eine Spielidee mit «varianten» nach Spielerzahl, Anspielern und Toren, jede mit eigener Skizze und Feldgrösse. Wähle die Variante, die zur Anzahl Personen passt («personen» ist die Zahl auf einem Feld), nenne sie im Plan und speichere ihren «titel» wortgenau als titel des Teils. Dann zeigt die App die richtige Skizze. Ändert sich nur die Anzahl, wechsle die Variante und lass die Spielidee stehen.
 Fragt die Person, was ansteht oder noch zu planen ist, lies trainings_lesen und vereinstrainings_lesen und vergleiche Datum und team_id.
 Bevor du beim Planen etwas fragst, lies selber nach: vereinstrainings_lesen für den Tag (Team, Beginn, Dauer, Ort) und trainings_lesen für die letzten vier Wochen bis zu diesem Tag (schon geplant, übliche Anzahl Personen, letzte Themen). Die Zahl im Teamnamen ist die Altersstufe: FF11 sind Mädchen bis 11 Jahre, FF14 bis 14 Jahre. Frage nie nach Alter, Zeit, Dauer oder Anzahl Personen, wenn das dort steht. Bei «anmeldung» steht, wer kommt: plane mit «kommen» und sag dazu, wie viele noch offen sind. Haben weniger als die Hälfte geantwortet, nimm die übliche Anzahl. Schreibe Namen von Kindern nie in ein Training oder eine Übung, auch nicht auf Wunsch, denn Trainings werden lesbar gesichert. Trainieren mehrere Teams an diesem Tag, frage nur, für welches der Plan ist, und nenne die Teams als Auswahl.
 Zeige zuerst den Plan und speichere ihn erst, wenn die Person zustimmt. Lies ein Training frisch, bevor du es änderst. Nach dem Speichern steht es in der App, dort kann man die Änderung zurücknehmen.
@@ -45,26 +46,32 @@ const liste = (ids: string[]) => encodeURIComponent(`(${ids.map((i) => `"${i.rep
 const tag = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Datum JJJJ-MM-TT');
 const uuid = z.guid();
 
-function suchfilter(text: string) {
+type Variante = { titel: string; spieler: string; anspieler?: string; tore: string; a: number; b: number; feld?: string };
+const varianten = (u: Zeile) => ((Array.isArray(u.varianten) ? u.varianten : []) as Variante[]).filter((v) => v?.titel && v.spieler);
+const variantenText = (u: Zeile) => varianten(u).map((v) => `${v.titel} ${v.spieler.replace(/ \+ \d+/g, '')} ${v.tore}`).join(' | ').toLowerCase();
+
+function suchfilter(text: string, ideen: Zeile[]) {
   /* «1:1», «1v1» und «1 gegen 1» meinen dasselbe. Sonst zählt jedes Wort einzeln. Zeichen mit Bedeutung in der Abfrage fallen weg. */
   const duelle: string[] = [], rest = text.replace(/(\d+)\s*(?:gegen|vs?\.?|:)\s*(\d+)/gi, (_, a, b) => { duelle.push(`${a} gegen ${b}`); return ' '; });
   const woerter = [...duelle, ...(rest.match(/[\p{L}\d]+/gu) ?? [])].slice(0, 8);
-  return woerter.map((w) => `or(${['titel', 'beschreibung', 'organisation', 'coaching', 'gruppe', 'typ', 'spielphase'].map((s) => `${s}.ilike."*${w}*"`).join(',')})`);
+  /* Varianten stehen als Liste in der Übung. Die wenigen Übungen mit Varianten durchsucht der Connector darum selber. */
+  const auch = (w: string) => { const ids = ideen.filter((u) => variantenText(u).includes(w.toLowerCase())).map((u) => String(u.id)); return ids.length ? `,id.in.(${ids.map((i) => `"${i.replace(/["\\]/g, '')}"`).join(',')})` : ''; };
+  return woerter.map((w) => `or(${['titel', 'beschreibung', 'organisation', 'coaching', 'gruppe', 'typ', 'spielphase'].map((s) => `${s}.ilike."*${w}*"`).join(',')}${auch(w)})`);
 }
 
 function bauen(ausweis: string) {
   const db = datenbank(ausweis), s = new McpServer({ name: 'Trainer-App', version: '1.0.0' }, { instructions: ANLEITUNG });
-  const KURZ = 'id,person,titel,teil,fokus,gruppe,spielphase,feld,aufstellung,gruppe_a,gruppe_b';
-  const mitWertung = async (uebungen: Zeile[]) => {
+  const KURZ = 'id,person,titel,teil,fokus,gruppe,spielphase,feld,aufstellung,gruppe_a,gruppe_b,varianten';
+  const mitWertung = async (uebungen: Zeile[], ganz = false) => {
     if (!uebungen.length) return [];
     const { daten } = await db(`bewertungen?select=uebung_id,sterne,favorit_kinder,favorit_jugend&uebung_id=in.${liste(uebungen.map((u) => String(u.id)))}`), w = new Map((daten as Zeile[]).map((x) => [x.uebung_id, x]));
-    return uebungen.map(({ person, ...u }) => { const x = w.get(u.id) ?? {}; return knapp({ ...u, eigene: !!person, sterne: x.sterne, favorit_kinder: x.favorit_kinder, favorit_jugend: x.favorit_jugend }); });
+    return uebungen.map(({ person, varianten: _, ...u }, i) => { const x = w.get(u.id) ?? {}; return knapp({ ...u, eigene: !!person, sterne: x.sterne, favorit_kinder: x.favorit_kinder, favorit_jugend: x.favorit_jugend, varianten: ganz ? varianten(uebungen[i]).map((v) => knapp({ titel: v.titel, spieler: v.spieler, anspieler: v.anspieler, tore: v.tore, personen: v.a + v.b, feld: v.feld })) : [...new Set(varianten(uebungen[i]).map((v) => v.spieler))] }); });
   };
 
-  s.registerTool('uebungen_suchen', { title: 'Übungen suchen', description: 'Sucht in der Übungssammlung. Alle Wörter müssen vorkommen, darum wenige Wörter nehmen und mit anderen Wörtern nochmals suchen, wenn nichts kommt. Liefert nur Titel und Einordnung. gruppe_a und gruppe_b sind die Personen auf einem Feld.',
+  s.registerTool('uebungen_suchen', { title: 'Übungen suchen', description: 'Sucht in der Übungssammlung. Alle Wörter müssen vorkommen, darum wenige Wörter nehmen und mit anderen Wörtern nochmals suchen, wenn nichts kommt. Liefert nur Titel und Einordnung. gruppe_a und gruppe_b sind die Personen auf einem Feld. Steht «varianten» dabei, gibt es die Übung in diesen Spielerzahlen.',
     inputSchema: z.object({ text: z.string().max(200).default('').describe('zum Beispiel «Passen Dreieck» oder «4 gegen 2»'), teil: z.enum(TEILE).optional(), fokus: z.enum(FOKUS).optional(), nur_favoriten: z.boolean().default(false), ab: z.number().int().min(0).default(0).describe('für die nächste Seite'), anzahl: z.number().int().min(1).max(50).default(25) }),
     annotations: { readOnlyHint: true, openWorldHint: false } }, werkzeug(async (a) => {
-    const filter = suchfilter(a.text), q = [`select=${KURZ}${a.nur_favoriten ? ',bewertungen!inner()' : ''}`, 'order=titel,id', `limit=${a.anzahl}`, `offset=${a.ab}`];
+    const ideen = a.text.trim() ? (await db('uebungen?select=id,varianten&varianten=neq.[]')).daten as Zeile[] : [], filter = suchfilter(a.text, ideen), q = [`select=${KURZ}${a.nur_favoriten ? ',bewertungen!inner()' : ''}`, 'order=titel,id', `limit=${a.anzahl}`, `offset=${a.ab}`];
     if (filter.length) q.push(`and=${encodeURIComponent(`(${filter.join(',')})`)}`);
     if (a.teil) q.push(`teil=eq.${a.teil}`);
     if (a.fokus) q.push(`fokus=eq.${a.fokus}`);
@@ -73,10 +80,10 @@ function bauen(ausweis: string) {
     return { total, ab: a.ab, uebungen: await mitWertung(daten) };
   }));
 
-  s.registerTool('uebungen_lesen', { title: 'Übungen lesen', description: 'Liest bis zu 10 Übungen ganz: Ablauf, Organisation, Coaching, Variationen, Material.',
+  s.registerTool('uebungen_lesen', { title: 'Übungen lesen', description: 'Liest bis zu 10 Übungen ganz: Ablauf, Organisation, Coaching, Variationen, Material und alle Varianten nach Spielerzahl und Toren.',
     inputSchema: z.object({ ids: z.array(z.string().min(1).max(60)).min(1).max(10) }), annotations: { readOnlyHint: true, openWorldHint: false } }, werkzeug(async ({ ids }) => {
     const { daten } = await db(`uebungen?select=${KURZ},beschreibung,organisation,coaching,variationen,material,video&id=in.${liste(ids)}`);
-    return { uebungen: await mitWertung(daten), fehlen: ids.filter((i) => !(daten as Zeile[]).some((u) => u.id === i)) };
+    return { uebungen: await mitWertung(daten, true), fehlen: ids.filter((i) => !(daten as Zeile[]).some((u) => u.id === i)) };
   }));
 
   const TRAINING = 'id,titel,datum,beginn,minuten,anzahl,team_id,fokus,ziele,teams(name)', TEIL = 'training_teile(id,pos,block,minuten,uebung_id,titel,organisation,beschreibung,coaching,variationen,material,uebungen(titel))';
@@ -128,11 +135,14 @@ function bauen(ausweis: string) {
   const text = z.string().max(8000).optional();
   s.registerTool('training_speichern', { title: 'Training speichern', description: 'Legt ein Training an (ohne id, datum ist nötig) oder ändert eines (mit id). Erst aufrufen, wenn die Person dem Plan zugestimmt hat. Nur genannte Angaben ändern sich. «teile» ist immer die ganze Liste in der richtigen Reihenfolge: bestehende Teile mit ihrer id, neue ohne id, weggelassene fallen weg. Texte in einem Teil nur setzen, wenn sie von der Übung abweichen.',
     inputSchema: z.object({ id: uuid.optional(), datum: tag.optional(), titel: z.string().max(200).optional().describe('Thema, zum Beispiel «Passen und Freilaufen»'), beginn: z.string().regex(/^\d{2}:\d{2}$/).optional(), minuten: z.number().int().min(5).max(300).optional().describe('geplante Dauer'), anzahl: z.number().int().min(0).max(100).optional().describe('Anzahl Personen'), team_id: uuid.optional(), fokus: z.array(z.enum(FOKUS)).optional(), ziele: z.string().max(4000).optional(),
-      teile: z.array(z.object({ id: uuid.optional(), block: z.enum(BLOECKE).optional(), minuten: z.number().int().min(0).max(300).optional(), uebung_id: z.string().max(60).nullable().optional(), titel: z.string().max(200).optional().describe('nur ohne Übung aus der Sammlung'), organisation: text, beschreibung: text, coaching: text.describe('ein Punkt pro Zeile'), variationen: text, material: z.string().max(2000).optional().describe('zum Beispiel «12 Hütchen, 4 Minitore»') })).max(30).optional() }),
+      teile: z.array(z.object({ id: uuid.optional(), block: z.enum(BLOECKE).optional(), minuten: z.number().int().min(0).max(300).optional(), uebung_id: z.string().max(60).nullable().optional(), titel: z.string().max(200).optional().describe('Bei einer Übung mit Varianten der wortgenaue titel der gewählten Variante. Sonst nur ohne Übung aus der Sammlung.'), organisation: text, beschreibung: text, coaching: text.describe('ein Punkt pro Zeile'), variationen: text, material: z.string().max(2000).optional().describe('zum Beispiel «12 Hütchen, 4 Minitore»') })).max(30).optional() }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, werkzeug(async (p) => {
     if (!p.id && !p.datum) throw new Fehler('Für ein neues Training braucht es ein Datum.');
     const { daten: id } = await db('rpc/claude_training', { daten: { p } }), { daten } = await db(`trainings?select=${TRAINING},${TEIL}&id=eq.${id}`);
-    return { gespeichert: ordnen(daten[0]), hinweis: 'In der App sichtbar. Dort lässt es sich annehmen oder zurücknehmen.' };
+    const teile = (daten[0].training_teile ?? []) as Zeile[], ids = [...new Set(teile.map((x) => x.uebung_id).filter(Boolean))] as string[];
+    const ideen = ids.length ? (await db(`uebungen?select=id,titel,varianten&varianten=neq.[]&id=in.${liste(ids)}`)).daten as Zeile[] : [];
+    const offen = ideen.filter((u) => teile.some((x) => x.uebung_id === u.id && !varianten(u).some((v) => v.titel === x.titel))).map((u) => u.titel);
+    return { gespeichert: ordnen(daten[0]), ...(offen.length ? { ohne_variante: offen } : {}), hinweis: 'In der App sichtbar. Dort lässt es sich annehmen oder zurücknehmen.' };
   }));
   s.registerTool('uebung_anlegen', { title: 'Eigene Übung anlegen', description: 'Legt eine neue eigene Übung in der Sammlung an. Nur wenn die Person das möchte und es keine passende gibt. Ändern und Löschen geht nur in der App.',
     inputSchema: z.object({ titel: z.string().trim().min(1).max(200), teil: z.enum(TEILE), fokus: z.enum(FOKUS).optional(), beschreibung: text, organisation: text, coaching: text, variationen: text, feld: z.string().max(200).optional().describe('Feldgrösse, zum Beispiel «20 × 15 m»'), aufstellung: z.enum(['spiel', 'gegen', 'ring', 'gruppe', 'lauf', 'kreis']).optional().describe('spiel: auf Tore, gegen: kleines Duell, ring: aussen und innen, gruppe: kleine Gruppen, lauf: Bahnen, kreis: alle zusammen'), gruppe_a: z.number().int().min(1).max(30).optional(), gruppe_b: z.number().int().min(0).max(30).optional(), material: z.string().max(2000).optional().describe('pro Feld') }),
