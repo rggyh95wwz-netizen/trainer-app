@@ -3,6 +3,8 @@
    Der Ausschnitt (video_ab, video_bis in Sekunden) lässt den Vorspann weg und läuft in Schleife. Andere Videos bleiben ein Link. */
 const PLAYER = 'https://www.youtube-nocookie.com';
 const videoId = link => String(link || '').match(/^https:\/\/(?:youtu\.be\/|(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:\S*&)?v=|embed\/|shorts\/))([\w-]{11})(?![\w-])/)?.[1] || null;
+/* clip = kurzes bewegtes Bild, app = läuft in der App, link = öffnet YouTube oder eine andere Seite, leer = kein Video. */
+const videoArt = u => u.skizzen.some(istClip) ? 'clip' : !u.video ? '' : videoId(u.video) && !u.video_extern ? 'app' : 'link';
 const spieler = new Map();   // Fenster des Players → Empfänger
 addEventListener('message', e => {
   if (e.origin !== PLAYER || !spieler.has(e.source)) return;

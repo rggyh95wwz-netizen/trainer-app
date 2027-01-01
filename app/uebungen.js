@@ -3,7 +3,7 @@
 const TEILE = { ein: 'Einleitung', p1: 'Aufwärmen', p2: 'Aktivierung', p3: 'Explosivität', sf: 'Spielform', ue: 'Übung', spiel: 'Spiel', aus: 'Ausklang' };
 const FOKUS = { TE: 'Technik', TA: 'Taktik', PE: 'Persönlichkeit', AT: 'Athletik' };
 const SEITE = 30;
-const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '' };
+const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '', video: '' };
 let bib;   // siehe datenSetzen()
 let filter = { ...LEER }, gezeigt = SEITE;
 
@@ -52,6 +52,7 @@ function treffer() {
   const liste = [];
   for (const u of bib.uebungen) {
     if (filter.teil && u.teil !== filter.teil || filter.fokus && u.fokus !== filter.fokus || filter.quelle && u.quelle !== filter.quelle) continue;
+    const v = videoArt(u); if (filter.video && (filter.video === 'mit' ? !v : filter.video === 'ohne' ? v : v !== filter.video)) continue;
     const w = wertung(u.id);
     if (filter.nur === 'eigene' && !u.person) continue;
     if (filter.nur === 'kinder' && !w.favorit_kinder || filter.nur === 'jugend' && !w.favorit_jugend || filter.nur === 'bewertet' && !w.sterne) continue;
@@ -87,7 +88,8 @@ const listenBild = u => u.skizzen.find(p => !istClip(p) && !istSchritte(p)) || u
 function karte(u, auswahl) {
   const w = wertung(u.id), bild = u.skizzen.length ? skizze(listenBild(u), '') : null;
   const marken = [w.favorit_kinder ? 'Favorit Kinder' : null, w.favorit_jugend ? 'Favorit Jugend' : null, u.gesperrt ? 'Gesperrt' : null].filter(Boolean);
-  const inhalt = [el('span', { class: 'bild' }, bild || el('span', { class: 'ohne' }, 'Ohne Skizze')),
+  const art = videoArt(u), zeichen = art && el('span', { class: 'videozeichen' }, icon('spielen'), art === 'clip' ? 'Clip' : art === 'app' ? 'Video' : videoId(u.video) ? 'YouTube' : 'Link');
+  const inhalt = [el('span', { class: 'bild' }, bild || el('span', { class: 'ohne' }, 'Ohne Skizze'), zeichen || null),
     el('span', { class: 'text' }, el('strong', {}, u.titel),
       el('span', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u)].filter(Boolean).join(' · ')),
       w.sterne ? el('span', { class: 'sterne', role: 'img', 'aria-label': `${w.sterne} von 5 Sternen` }, '★'.repeat(w.sterne)) : null,
@@ -139,11 +141,12 @@ function uebungsFeld(auswahl) {
   mehr.onclick = () => { const von = gezeigt; gezeigt += SEITE; anhaengen(von, gezeigt); ul.children[von]?.firstChild.focus({ preventScroll: true }); };
   const node = el('div', { class: 'uebungsfeld' },
     el('form', { class: 'suche', role: 'search', onsubmit: e => { e.preventDefault(); feld.blur(); } }, el('label', { for: 'suche', class: 'nurvorlesen' }, 'Suchen'), feld,
-      el('details', { class: 'filterfeld', open: ['teil', 'fokus', 'quelle', 'nur'].some(k => filter[k]) }, el('summary', {}, 'Filter'), el('div', { class: 'filter' },
+      el('details', { class: 'filterfeld', open: ['teil', 'fokus', 'quelle', 'nur', 'video'].some(k => filter[k]) }, el('summary', {}, 'Filter'), el('div', { class: 'filter' },
         wahl('teil', 'Teil', Object.entries(TEILE).filter(([k]) => teile.has(k))),
         wahl('fokus', 'Fokus', Object.entries(FOKUS).filter(([k]) => foki.has(k))),
         wahl('quelle', 'Quelle', [...bib.quellen.values()].filter(q => quellen.has(q.id)).map(q => [q.id, q.name])),
-        wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst'], ['eigene', 'Eigene Übungen']])))),
+        wahl('nur', 'Meine Auswahl', [['kinder', 'Favoriten Kinder'], ['jugend', 'Favoriten Jugend'], ['bewertet', 'Bewertet, beste zuerst'], ['eigene', 'Eigene Übungen']]),
+        wahl('video', 'Video', [['mit', 'Mit Video'], ['clip', 'Kurzer Clip, auch ohne Netz'], ['app', 'Läuft in der App'], ['link', 'Nur auf YouTube'], ['ohne', 'Ohne Video']])))),
     el('div', { class: 'zeile' }, anzahl, leeren), wand, ul, mehr);
   suchen();
   return { node, setze };
