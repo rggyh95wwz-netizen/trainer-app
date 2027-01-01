@@ -180,6 +180,31 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/mehr.png`, fullPage: true });
     await zuUebungen(s); await s.getByText('1 Übung', { exact: true }).waitFor();
   });
+  await lauf('Übung erfassen, ändern und löschen', { person: inhaber, uebungen: viele().slice(0, 3), quellen: quellen(), trainings: [{ id: 't9', person: ID, vorlage: false, titel: 'Alt', datum: '2026-12-01', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }] }, async (s, anfragen, db) => {
+    server.skizzen = []; await anmelden(s); await zuUebungen(s); await s.getByRole('link', { name: 'Neue Übung' }).click();
+    await s.getByLabel('Titel').fill(' Dreieck '); await s.getByLabel('Für welchen Teil').selectOption('p1'); await s.getByRole('button', { name: 'Weiter' }).click(); await s.getByLabel('Ablauf').waitFor();
+    const u = db.uebungen.at(-1); assert.deepEqual([u.titel, u.teil, u.person, u.quelle], ['Dreieck', 'p1', ID, null]);
+    await s.getByLabel('Coaching').fill('Flach passen\nNachlaufen'); await s.getByRole('button', { name: 'Technik' }).click(); await s.getByLabel('Link zu einem Video').fill('http://x.test'); await s.getByText('muss mit https:// beginnen').waitFor();
+    await s.getByLabel('Titel').fill(''); await s.getByText('bleibt der alte stehen').waitFor(); await s.getByLabel('Titel').fill('Dreieck gross'); await s.locator('.speicher').getByText('Gespeichert.').waitFor();
+    assert.deepEqual([u.titel, u.coaching, u.fokus, u.video], ['Dreieck gross', 'Flach passen\nNachlaufen', 'TE', null]);
+    const png = Buffer.from(await s.evaluate(() => { const c = document.createElement('canvas'); c.width = 3000; c.height = 1500; return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+    await s.getByLabel('Skizze oder Foto').setInputFiles({ name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }); await s.getByText('kann die App nicht lesen').waitFor();
+    await s.getByLabel('Skizze oder Foto').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: png }); await s.getByText('Skizze gespeichert.').waitFor();
+    assert.equal(u.skizzen.length, 1); assert.match(u.skizzen[0], /^bibliothek\/[\w-]+\.jpg$/); assert.deepEqual(server.skizzen, u.skizzen); await bild(s, 'erfassen', true);
+    await s.getByLabel('In der Bibliothek').check(); await s.locator('.schalter').getByText('Gespeichert.').waitFor(); assert.equal(u.person, null); await s.getByLabel('In der Bibliothek').uncheck(); await s.waitForFunction(() => !document.querySelector('.schalter input').disabled); assert.equal(u.person, ID);
+    await s.getByRole('button', { name: 'Änderungen zurücknehmen' }).click(); await s.waitForFunction(() => document.querySelector('#e-titel').value === 'Dreieck'); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual([u.titel, u.coaching, u.skizzen.length], ['Dreieck', '', 1]);
+    await s.getByRole('button', { name: 'Skizze entfernen' }).click(); await s.getByRole('button', { name: 'Wirklich löschen?' }).click(); await s.getByText('Skizze entfernt.').waitFor(); assert.ok(anfragen.some(a => a[2] === 'DELETE' && a[0].endsWith('/object/skizzen')), 'eigenes Bild ist ganz weg');
+    await s.getByRole('link', { name: 'Übung', exact: true }).click(); await s.getByRole('button', { name: 'Als eigene kopieren' }).click(); await s.getByRole('heading', { name: 'Dreieck (Kopie)' }).waitFor(); assert.equal(db.uebungen.length, 5);
+    await s.getByRole('button', { name: 'Übung löschen' }).click(); await s.getByRole('button', { name: 'Wirklich löschen?' }).click(); await s.getByText('4 Übungen', { exact: true }).waitFor(); assert.equal(db.uebungen.length, 4);
+    await s.getByText('Filter', { exact: true }).click(); await s.getByLabel('Meine Auswahl').selectOption('eigene'); await s.getByText('1 Übung', { exact: true }).waitFor(); await bild(s, 'eigene');
+    await s.goto(`${adresse}#erfassen/a`); await s.getByLabel('Ablauf').fill('Neu'); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.uebungen[0].beschreibung, 'Neu');
+  });
+  await lauf('Trainer ändert nur eigene Übungen', { person: { ...inhaber, rolle: 'trainer' }, uebungen: [...viele().slice(0, 2), uebung('meine', { person: ID, quelle: null })], quellen: quellen(), training_teile: [{ id: 'x1', training_id: 't9', pos: 1, block: 'h1', minuten: 20, uebung_id: 'meine', titel: '', material: '', notiz: '' }], trainings: [{ id: 't9', person: ID, vorlage: false, titel: 'Alt', datum: '2026-12-01', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }] }, async (s, anfragen, db) => {
+    await anmelden(s); await zuUebungen(s); await s.goto(`${adresse}#uebung/a`); await s.getByRole('button', { name: 'Als eigene kopieren' }).waitFor(); assert.equal(await s.getByRole('link', { name: 'Übung ändern' }).count(), 0);
+    await s.goto(`${adresse}#erfassen/a`); await s.getByText('kannst du nicht ändern').waitFor();
+    await s.goto(`${adresse}#uebung/meine`); await s.getByRole('link', { name: 'Übung ändern' }).click(); await s.getByText('Die Übung steht in 1 Training').waitFor(); assert.equal(await s.getByText('In der Bibliothek').count(), 0);
+    await s.getByRole('button', { name: 'Übung löschen' }).click(); await s.getByRole('button', { name: 'Wirklich löschen?' }).click(); await s.getByText('2 Übungen', { exact: true }).waitFor(); assert.equal(db.training_teile[0].titel, 'Übung meine', 'Titel bleibt im Training');
+  });
   /* Trainings. Die Uhr steht auf Dienstag, 5. Januar 2027, 18:10. */
   const jetzt = '2027-01-05T18:10:00';
   const training = (id, mehr) => ({ id, person: ID, team_id: null, vorlage: false, fuer_alle: false, code: null, titel: '', datum: '2027-01-05', beginn: '18:00:00', minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...mehr });

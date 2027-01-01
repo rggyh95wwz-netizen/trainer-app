@@ -135,6 +135,7 @@ section .wand { padding: 0; }
 .wahl[aria-pressed=true] { background: var(--akzent); color: var(--auf-akzent); border-color: transparent; }
 .schalter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 48px; }
 .schalter input { width: 24px; min-height: 24px; height: 24px; accent-color: var(--akzent); }
+.schalter span:not(.leise) { flex: 1; }
 .teile { display: grid; gap: 8px; margin: 14px 0; }
 summary { min-height: 48px; padding: 12px 0; cursor: pointer; font-weight: 600; }
 summary > span { display: inline-grid; vertical-align: middle; max-width: calc(100% - 1.6rem); font-weight: 400; }
@@ -173,6 +174,8 @@ summary strong { font-weight: 600; }
 .plus { width: 60px; min-height: 60px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--sanft); color: inherit; flex: none; }
 .neuerteil { margin: 0; }
 .felder { display: grid; gap: 12px; }
+.felder > p { margin: 0; }
+.felder > p:empty { display: none; }
 .viere { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
 .beschriftung { font-weight: 600; }
 .minuten { display: grid; grid-template-columns: 1fr 7rem; gap: 8px; align-items: end; }
