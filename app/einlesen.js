@@ -4,7 +4,8 @@
    Dazu freiwillig bilder: { 'id der Übung': { vorne: ['bibliothek/clip-1.webp'], weg: [] } }: neue Bilder für bestehende Übungen, zuvorderst. Die übrigen Bilder bleiben. Mit extern: true bleibt das Video ein Link auf YouTube.
    videos: { 'id der Übung': { video, ab, bis, extern } oder null }: Video neu setzen oder wegnehmen. Ein selbst gewählter Ausschnitt desselben Videos bleibt.
    kommentare: { 'id der Übung': 'https://…' }: Video, in dem Trainer über die Übung sprechen. Ein vorhandenes bleibt.
-   doppelt: { 'alte id': 'neue id' }: Der doppelte Eintrag kommt weg. Trainings, Sterne, Favoriten und Notiz des Inhabers ziehen zur neuen Übung um. Die von anderen Personen nicht: nur brauchen, solange niemand sonst dabei ist.
+   texte: { 'id der Übung': { titel, beschreibung, organisation, coaching, variationen } }: Texte neu setzen, zum Beispiel nach dem Zusammenlegen. Felder, die fehlen, bleiben.
+   doppelt: { 'alte id': 'neue id' }: Der doppelte Eintrag kommt weg. In Trainings bleibt sein Titel stehen. Trainings, Sterne, Favoriten und Notiz des Inhabers ziehen zur neuen Übung um. Die von anderen Personen nicht: nur brauchen, solange niemand sonst dabei ist.
    Sonst bleibt unverändert, was es schon gibt. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
 const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
 
@@ -67,9 +68,9 @@ async function einlesen(datei, melde) {
     }
   }
   const ok = ({ data, error }, leer) => { if (error || !leer && !data.length) throw error || new Error('nicht gespeichert'); return data; };
-  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), kommentare = Object.entries(d.kommentare || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
-  if (videos.length || doppelt.length || kommentare.length) {
-    const da = new Map((await alle('uebungen', 'id, person, video, video_ab, video_bis, video_extern, video_kommentar', 'id')).filter(u => !u.person).map(u => [u.id, u]));
+  const videos = Object.entries(d.videos || {}), doppelt = Object.entries(d.doppelt || {}), kommentare = Object.entries(d.kommentare || {}), texte = Object.entries(d.texte || {}), ergaenzt = new Set(bilder.map(([id]) => id)); let weg = 0;
+  if (videos.length || doppelt.length || kommentare.length || texte.length) {
+    const da = new Map((await alle('uebungen', 'id, person, titel, video, video_ab, video_bis, video_extern, video_kommentar', 'id')).filter(u => !u.person).map(u => [u.id, u]));
     for (const [id, v] of videos) {
       const u = da.get(id); if (!u) continue;
       const gleich = v && videoId(v.video) && videoId(v.video) === videoId(u.video), eigener = gleich && (u.video_ab != null || u.video_bis != null);
@@ -81,16 +82,28 @@ async function einlesen(datei, melde) {
       ok(await db.from('uebungen').update({ video_kommentar: link }).eq('id', id).select('id'));
       if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde('Kommentare werden gespeichert …');
     }
+    let t = 0;
+    for (const [id, neu] of texte) {
+      if (!da.has(id)) continue;
+      ok(await db.from('uebungen').update(Object.fromEntries(['titel', 'beschreibung', 'organisation', 'coaching', 'variationen'].filter(f => typeof neu[f] === 'string').map(f => [f, neu[f]]))).eq('id', id).select('id'));
+      if (!ergaenzt.has(id)) { ergaenzt.add(id); n++; } melde(`Texte: ${++t} von ${texte.length}`);
+    }
+    const weniger = doppelt.filter(([alt, neu]) => da.has(alt) && da.has(neu) && alt !== neu), benutzt = new Set(weniger.length ? (await alle('training_teile', 'id, uebung_id', 'id')).map(x => x.uebung_id) : []);
     const wertungen = new Map(doppelt.length ? (await alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id')).map(w => [w.uebung_id, w]) : []);
-    for (const [alt, neu] of doppelt) {
-      if (!da.has(alt) || !da.has(neu) || alt === neu) continue;
-      ok(await db.from('training_teile').update({ uebung_id: neu }).eq('uebung_id', alt).select('id'), true);
+    for (const [alt, neu] of weniger) {
+      if (benutzt.has(alt)) {
+        ok(await db.from('training_teile').update({ titel: da.get(alt).titel }).eq('uebung_id', alt).eq('titel', '').select('id'), true);
+        ok(await db.from('training_teile').update({ uebung_id: neu }).eq('uebung_id', alt).select('id'), true);
+      }
       const a = wertungen.get(alt), b = wertungen.get(neu);
       if (a) {
         const w = { uebung_id: neu, sterne: b?.sterne ?? a.sterne, favorit_kinder: !!(a.favorit_kinder || b?.favorit_kinder), favorit_jugend: !!(a.favorit_jugend || b?.favorit_jugend), kommentar: [...new Set([b?.kommentar, a.kommentar].filter(Boolean))].join('\n') };
         ok(await db.from('bewertungen').upsert({ person: bib.ich.id, ...w }, { onConflict: 'person,uebung_id' }), true); wertungen.set(neu, w);
       }
-      ok(await db.from('uebungen').delete().eq('id', alt).select('id')); melde(`Doppelte: ${++weg} von ${doppelt.length}`);
+    }
+    /* Erst löschen, wenn alles umgezogen ist. */
+    for (let i = 0; i < weniger.length; i += 50) {
+      weg += ok(await db.from('uebungen').delete().in('id', weniger.slice(i, i + 50).map(([alt]) => alt)).select('id')).length; melde(`Doppelte: ${weg} von ${weniger.length}`);
     }
   }
   /* Vorlagen nur mit ihren Teilen. Eine ohne Teile stammt aus einem Abbruch und wird ergänzt. */
