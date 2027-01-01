@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 17, datum: '2027-01-01', titel: 'Videos, die nur auf YouTube laufen', punkte: ['Erlaubt der Anbieter ein Video nur auf YouTube, zeigt die App direkt den Link dorthin.', 'Trag bei der Übung die Startzeit ein, dann beginnt das Video nach dem Vorspann.'] },
   { pr: 16, datum: '2027-01-01', titel: 'Videos direkt in der Übung', punkte: ['Videos von YouTube laufen in der App, auch auf dem Platz. Sie brauchen Internet.', 'Mit «Ab hier» und «Bis hier» legst du fest, welcher Teil läuft. So fällt der Vorspann weg.', 'Der Ausschnitt läuft in Schleife und zuerst ohne Ton.'] },
   { pr: 15, datum: '2027-01-01', titel: 'Bewegte Bilder', punkte: ['Übungen können ein kurzes bewegtes Bild zeigen. Es läuft von selbst, ohne Ton und ohne Vorspann.', 'Dazu kommt ein Schrittbild mit kurzen Sätzen für die Kinder.', 'Beides ist auf dem Platz auch ohne Netz da.'] },
   { pr: 14, datum: '2027-01-01', titel: 'Wer kommt ins Training?', punkte: ['Die App zeigt, wer sich in Sportmember angemeldet hat, nur mit Vornamen.', 'Die Anzahl Personen ist beim Planen ausgefüllt, sobald die Hälfte geantwortet hat.', 'Auch Claude kennt die Anmeldungen und fragt nicht mehr danach.', 'Verbinden unter «Mehr» mit einem Code aus der FCF Staff App.'] },
