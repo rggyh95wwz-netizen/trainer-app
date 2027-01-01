@@ -3,7 +3,7 @@
    darum bleibt sie auch in alten Trainings, Vorlagen und Kopien erhalten. Ein eigener Titel heisst: keine Variante gewählt. */
 const varianteVon = (u, titel) => titel ? (u?.varianten || []).find(v => v.titel === titel) || null : null;
 /* Die Übung mit Skizzen, Video und Gruppengrösse der Variante. Nur zum Anzeigen, nie speichern. */
-const mitVariante = (u, v) => !v ? u : { ...u, titel: v.titel, aufstellung: v.a >= 3 ? 'spiel' : 'gegen', gruppe_a: v.a, gruppe_b: v.b, skizzen: v.skizzen?.length ? v.skizzen : u.skizzen,
+const mitVariante = (u, v) => !v ? u : { ...u, titel: v.titel, aufstellung: v.a >= 3 ? 'spiel' : 'gegen', gruppe_a: v.a, gruppe_b: v.b, skizzen: v.skizzen?.length ? [...u.skizzen.filter(istBewegt), ...v.skizzen] : u.skizzen,
   ...(v.video ? { video: v.video, video_ab: v.video_ab ?? null, video_bis: v.video_bis ?? null, video_extern: !!v.video_extern } : {}) };
 const uebungImTeil = x => { const u = uebungVon(x); return mitVariante(u, varianteVon(u, x.titel)); };
 /* «3 plus 1 gegen 3» zählt als «3 gegen 3». */

@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 24, datum: '2027-01-01', titel: 'Bewegte Skizzen', punkte: ['Die 12 Spielideen zeigen in einer kurzen Schleife, wie sie laufen. Unten steht zu jedem Schritt ein Satz.', 'Das läuft auch im Training, auf dem Platz und ohne Internet.'] },
   { pr: 23, datum: '2027-01-01', titel: 'Claude kennt die Varianten', punkte: ['Beim Planen mit Claude: Claude wählt die Spielerzahl, die zu deiner Gruppe passt, und speichert sie ins Training. Die App zeigt dann die richtige Skizze.'] },
   { pr: 22, datum: '2027-01-01', titel: 'Spielideen als Baukasten', punkte: ['Eine Spielidee hat jetzt Varianten: Tippe Spielerzahl und Tore an, dann wechseln Skizze und Feldgrösse.', 'Beim Planen schlägt die App die Spielerzahl vor, die zu deiner Anzahl Personen passt.', '«Nur 12 da» passt die Spielerzahl an, die Spielidee bleibt.', 'Neuer Filter «Spielerzahl» in der Übersicht.'] },
   { pr: 21, datum: '2027-01-01', titel: 'Weniger, dafür klarere Übungen', punkte: ['Beim Einlesen lassen sich sehr ähnliche Übungen zu einer zusammenlegen. Spielerzahl, Feld und Tore stehen dann als Varianten darin.', 'In deinen Trainings bleibt der bisherige Titel stehen, zum Beispiel «3 gegen 3 auf Minitore».'] },

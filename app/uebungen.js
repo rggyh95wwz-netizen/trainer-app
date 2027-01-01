@@ -79,11 +79,11 @@ async function skizzenZeigen(alleBilder) {
 const skizze = (pfad, alt) => el('img', { 'data-pfad': pfad, alt, loading: 'lazy', decoding: 'async',
   onerror: e => { links.delete(pfad); e.target.replaceWith(el('span', { class: 'leise' }, 'Skizze nicht geladen')); } });
 
-/* Aus Videos: «clip-…» läuft von selbst in Schleife, «schritte-…» zeigt vier Bilder mit kurzen Sätzen. Beides bringt das Einlesen. */
-const istClip = p => p.includes('/clip-'), istSchritte = p => p.includes('/schritte-');
-const bildName = (pfade, i, titel) => istClip(pfade[i]) ? `Bewegtes Bild zu ${titel}` : istSchritte(pfade[i]) ? `Schritt für Schritt: ${titel}` : pfade.length > 1 ? `Skizze ${i + 1} zu ${titel}` : `Skizze zu ${titel}`;
+/* «bewegt-…» ist eine gezeichnete Spielidee, die in Schleife läuft. Aus Videos: «clip-…» läuft von selbst in Schleife, «schritte-…» zeigt vier Bilder mit kurzen Sätzen. Beides bringt das Einlesen. */
+const istBewegt = p => p.includes('/bewegt-'), istClip = p => p.includes('/clip-'), istSchritte = p => p.includes('/schritte-');
+const bildName = (pfade, i, titel) => istBewegt(pfade[i]) ? `So läuft es: ${titel}` : istClip(pfade[i]) ? `Bewegtes Bild zu ${titel}` : istSchritte(pfade[i]) ? `Schritt für Schritt: ${titel}` : pfade.length > 1 ? `Skizze ${i + 1} zu ${titel}` : `Skizze zu ${titel}`;
 /* In Listen die ruhige, kleine Skizze. */
-const listenBild = u => u.skizzen.find(p => !istClip(p) && !istSchritte(p)) || u.skizzen[0];
+const listenBild = u => u.skizzen.find(p => !istBewegt(p) && !istClip(p) && !istSchritte(p)) || u.skizzen[0];
 
 /* auswahl beim Planen: wohin (Link zur Ansicht) oder nehmen (Klick setzt die Übung ein). */
 function karte(u, auswahl) {
@@ -171,21 +171,22 @@ function uebungZeigen(id, auswahl) {
   const u = bib.nachId.get(id), zurueck = [auswahl?.zurueck || '#uebungen', auswahl?.name || 'Übungen'];
   if (!u) return zeige(kopf('Übung', ...zurueck), el('p', {}, 'Diese Übung gibt es nicht oder sie ist gesperrt.'));
   let v = varianteVon(u, auswahl?.titel) || ersteVariante(u, auswahl?.personen);
-  const skizzen = (w = mitVariante(u, v)) => w.skizzen.map((p, i) => skizze(p, bildName(w.skizzen, i, w.titel)));
+  const skizzen = (w = mitVariante(u, v), welche = () => true) => w.skizzen.map((p, i) => welche(p) ? skizze(p, bildName(w.skizzen, i, w.titel)) : null).filter(Boolean);
+  const lauf = v ? skizzen(u, istBewegt) : [];   // Zeigt die Spielidee und bleibt stehen, wenn die Variante wechselt
   const wandel = el('div');   // Was von der Variante abhängt
   const malen = () => {
-    const w = mitVariante(u, v), bilder = skizzen(w);
+    const w = mitVariante(u, v), bilder = skizzen(w, p => !istBewegt(p));
     wandel.replaceChildren(...[variantenFeld(u, v, neu => { v = neu; malen(); }), bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(w, false), videoZeigt(u, v), absatz('Feldgrösse', v.feld)].filter(Boolean)); skizzenZeigen(bilder);
   };
   const bilder = v ? [] : skizzen(u); if (v) malen();
   zeige(kopf(u.titel, ...zurueck),
     auswahl?.nehmen ? el('button', { type: 'button', class: 'riesig', onclick: () => auswahl.nehmen(v?.titel) }, 'Diese Übung nehmen') : null,
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')),
-    ...(v ? [wandel] : [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u, !auswahl && darfUebung(u))]),
+    ...(v ? [lauf.length ? el('div', { class: 'skizzen' }, ...lauf) : null, wandel] : [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u, !auswahl && darfUebung(u))]),
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
     absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen), kommentarFeld(u),
     auswahl ? null : wertungsfeld(u), auswahl ? null : aendernFeld(u), auswahl ? null : sperrfeld(u));
-  skizzenZeigen(bilder); $('#ansicht h1').focus({ preventScroll: true });
+  skizzenZeigen([...lauf, ...bilder]); $('#ansicht h1').focus({ preventScroll: true });
 }
 
 /* Sofort anzeigen, dann speichern. Bei einem Fehler gilt wieder der alte Stand. */
