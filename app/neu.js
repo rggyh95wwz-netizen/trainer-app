@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 11, datum: '2027-01-01', titel: 'Trainings vom FC Frauenfeld', punkte: ['Wähle unter «Mehr» deine Teams. Ihre Trainingszeiten erscheinen in der Woche.', 'Ein Kreis beim Tag heisst: noch nicht geplant. Team, Beginn und Dauer sind beim Planen schon ausgefüllt.', 'Claude kennt diese Zeiten auch.'] },
   { pr: 10, datum: '2027-01-01', titel: 'Mit Claude planen', punkte: ['Die Claude-App liest deine Übungen und Trainings und speichert Pläne direkt hier.', 'Änderungen von Claude sind markiert. Du nimmst sie an oder zurück.', 'Claude kann nichts löschen und sieht keine Notizen und Rückblicke.', 'Die «Tafel» heisst jetzt «Aufstellen».'] },
   { pr: 9, datum: '2027-01-01', titel: 'Aufstellen', punkte: ['Zeigt für deine Anzahl Personen, wie viele Felder es braucht und wer abwechselt.', 'Die Packliste zählt Material und Leibchen mit.', 'Angaben dazu ergänzt du bei der Übung. Steht «4 gegen 2» im Titel, geht es von selbst.'] },
   { pr: 8, datum: '2027-01-01', titel: 'Eigene Übungen', punkte: ['Neue Übungen erfassen, mit Skizze oder Foto.', 'Übungen ändern, kopieren und löschen.', 'Eigene Übungen findest du über den Filter «Meine Auswahl».'] },

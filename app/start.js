@@ -34,26 +34,28 @@ function nochZuTun(meine) {
   return liste.length ? el('section', {}, el('h2', {}, 'Noch zu tun'), el('div', { class: 'aufgaben' }, ...liste.slice(0, 4).map(([h, a, b]) =>
     el('a', { class: 'karte einfach', href: h }, el('span', { class: 'text' }, el('strong', {}, a), el('span', { class: 'leise' }, b)), icon('rechts'))))) : null;
 }
+const planWege = datum => el('div', { class: 'paar' }, el('a', { class: 'knopf', href: '#vorlagen' }, 'Aus Vorlage'), el('a', { class: 'knopf', href: claudeLink(datum), target: '_blank', rel: 'noopener noreferrer' }, 'Mit Claude'));
 function startSeite() {
   const heute = heuteTag(), wahl = tag || heute, montag = montagVon(wahl), meine = bib.roh.trainings.filter(t => !t.vorlage && meins(t));
   const amTag = meine.filter(t => t.datum === wahl).sort((a, b) => (a.beginn || '').localeCompare(b.beginn || ''));
-  const status = el('p', { role: 'status' }), datum = new Date(`${wahl}T12:00`);
+  const status = el('p', { role: 'status' }), datum = new Date(`${wahl}T12:00`), verein = vereinOffen(wahl);
+  if (vereinsTeams().length) planHolen().then(neu => { if (neu && document.body.classList.contains('ort-start')) startSeite(); });
   const geh = (d, fokus) => { zuTag(d); startSeite(); $(fokus).focus({ preventScroll: true }); };
   const pfeil = (um, name, bild) => el('button', { type: 'button', class: 'rund', id: `woche${um}`, 'aria-label': name, onclick: () => geh(tagPlus(wahl, um), `#woche${um}`) }, icon(bild));
   const tage = Array.from({ length: 7 }, (_, i) => {
-    const d = tagPlus(montag, i), o = new Date(`${d}T12:00`), n = meine.filter(t => t.datum === d).length;
-    return el('button', { type: 'button', id: `tag-${d}`, class: `tag${n ? ' belegt' : ''}${d === heute ? ' heute' : ''}`, 'aria-pressed': String(d === wahl),
-      'aria-label': [o.toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }), d === heute ? 'heute' : '', n ? `${n} ${n === 1 ? 'Training' : 'Trainings'}` : ''].filter(Boolean).join(', '),
+    const d = tagPlus(montag, i), o = new Date(`${d}T12:00`), n = meine.filter(t => t.datum === d).length, v = vereinOffen(d).length;
+    return el('button', { type: 'button', id: `tag-${d}`, class: `tag${n ? ' belegt' : v ? ' offen' : ''}${d === heute ? ' heute' : ''}`, 'aria-pressed': String(d === wahl),
+      'aria-label': [o.toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }), d === heute ? 'heute' : '', n ? `${n} ${n === 1 ? 'Training' : 'Trainings'}` : '', v ? `${v} noch zu planen` : ''].filter(Boolean).join(', '),
       onclick: () => geh(d, `#tag-${d}`) }, el('span', {}, 'Mo Di Mi Do Fr Sa So'.split(' ')[i]), el('strong', {}, String(o.getDate())), el('i', { 'aria-hidden': 'true' }));
   });
   const neu = text => el('button', { type: 'button', class: amTag.length ? 'text' : 'riesig', onclick: e => anlegen(e.target, status, () => leeresTraining(wahl)) }, text);
   zeige(el('header', { class: 'kopf' }, el('h1', { tabindex: '-1' }, datum.toLocaleDateString('de-CH', { month: 'long', year: wahl.slice(0, 4) === heute.slice(0, 4) ? undefined : 'numeric' })),
     montag !== montagVon(heute) ? el('button', { type: 'button', class: 'text', onclick: () => geh(null, `#tag-${heute}`) }, 'Heute') : null, pfeil(-7, 'Woche zurück', 'links'), pfeil(7, 'Woche vor', 'rechts'), themaKnopf()),
     el('div', { class: 'woche', role: 'group', 'aria-label': 'Woche' }, ...tage),
-    ...amTag.map(tagesKarte),
-    amTag.length ? null : el('section', { class: 'tageskarte' }, el('div', {}, el('p', { class: 'leise' }, datumLang(wahl)), el('h2', { class: 'gross' }, 'Kein Training geplant')),
-      darfAendern() ? el('div', { class: 'stapel' }, neu('Training planen'), el('div', { class: 'paar' }, el('a', { class: 'knopf', href: '#vorlagen' }, 'Aus Vorlage'), el('a', { class: 'knopf', href: claudeLink(wahl), target: '_blank', rel: 'noopener noreferrer' }, 'Mit Claude'))) : null),
-    status, nochZuTun(meine),
+    ...amTag.map(tagesKarte), ...verein.map(s => vereinKarte(s, wahl, status)),
+    amTag.length || verein.length ? null : el('section', { class: 'tageskarte' }, el('div', {}, el('p', { class: 'leise' }, datumLang(wahl)), el('h2', { class: 'gross' }, 'Kein Training geplant')),
+      darfAendern() ? el('div', { class: 'stapel' }, neu('Training planen'), planWege(wahl)) : null),
+    status, pauseText(wahl), nochZuTun(meine),
     el('p', { class: 'zeile' }, amTag.length && darfAendern() ? neu('Weiteres Training an diesem Tag') : null, meine.length ? el('a', { class: 'verweis', href: '#alle' }, 'Alle Trainings') : null));
 }
 

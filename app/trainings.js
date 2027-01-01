@@ -54,18 +54,18 @@ function vorlagenListe() {
 const neueId = () => crypto.randomUUID();
 const TEILFELDER = ['pos', 'block', 'uebung_id', 'titel', 'minuten', 'organisation', 'beschreibung', 'coaching', 'variationen', 'material', 'notiz'];
 const leererTeil = (training_id, pos, block, mehr) => ({ id: neueId(), training_id, pos, block, uebung_id: null, titel: '', minuten: BLOECKE[block]?.minuten ?? 10, organisation: null, beschreibung: null, coaching: null, variationen: null, material: '', notiz: '', ...mehr });
-function leeresTraining(datum) {
+function leeresTraining(datum, angaben = vereinAngaben(datum)) {
   const id = neueId(), letztes = bib.roh.trainings.filter(t => !t.vorlage && meins(t)).sort((a, b) => b.datum.localeCompare(a.datum))[0];
   /* Big 4: das nächste Set nach dem letzten Training. */
   const set = letztes && teileVon(letztes.id).map(x => x.uebung_id?.match(/^B4-SET-([A-D])$/)?.[1]).find(Boolean);
   const naechstes = `B4-SET-${set ? 'BCDA'['ABCD'.indexOf(set)] : 'A'}`;
   const teile = Object.keys(BLOECKE).flatMap(b => [leererTeil(id, 0, b), ...(b === 'p1' && bib.nachId.has(naechstes) ? [leererTeil(id, 0, 'p1', { uebung_id: naechstes, minuten: 0 })] : [])]);
-  return { training: { id, person: bib.ich.id, team_id: letztes?.team_id || null, vorlage: false, fuer_alle: false, code: null, titel: '', datum, beginn: letztes?.beginn || null, minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '' }, teile };
+  return { training: { id, person: bib.ich.id, team_id: letztes?.team_id || null, vorlage: false, fuer_alle: false, code: null, titel: '', datum, beginn: letztes?.beginn || null, minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...angaben }, teile };
 }
 function kopie(t, aenderung) {
   const id = neueId(), letztes = bib.roh.trainings.filter(x => !x.vorlage && meins(x)).sort((a, b) => b.datum.localeCompare(a.datum))[0];
   const { erstellt, geaendert, aus_claude, vorher_id, ...rest } = t;
-  const training = { ...rest, id, person: bib.ich.id, vorlage: false, fuer_alle: false, code: null, rueckblick: '', datum: tagText(new Date()), ...(t.vorlage ? { team_id: letztes?.team_id || null, beginn: letztes?.beginn || null } : {}), ...aenderung };
+  const training = { ...rest, id, person: bib.ich.id, vorlage: false, fuer_alle: false, code: null, rueckblick: '', datum: tagText(new Date()), ...(t.vorlage ? { team_id: letztes?.team_id || null, beginn: letztes?.beginn || null, ...(aenderung?.datum ? vereinAngaben(aenderung.datum) : {}) } : {}), ...aenderung };
   /* Eine Übung kann inzwischen gesperrt sein. Dann bleibt nur der Titel. */
   return { training, teile: teileVon(t.id).map(x => ({ id: neueId(), training_id: id, ...Object.fromEntries(TEILFELDER.map(f => [f, x[f]])), uebung_id: uebungVon(x) ? x.uebung_id : null })) };
 }

@@ -13,6 +13,7 @@ const warte = async tun => { for (let i = 0; i < 75; i++) { try { return await t
   /* Wie bei Supabase: Anmeldung und Datenbank unter einer Adresse. */
   const tor = http.createServer(async (q, a) => {
     const t = (q.headers.authorization || '').replace('Bearer ', '');
+    if (q.url === '/verein/rest/v1/rpc/training_web') return a.writeHead(200).end(JSON.stringify({ plaene: [{ von: '2026-11-01', bis: '2027-03-31', pausen: [{ von: '2027-03-15', bis: '2027-03-21', grund: 'Ferien' }], trainings: [{ team: 'FF14', name: 'FF14', tag: 1, von: '18:00', bis: '19:30', ort: 'Halle', ab: null }, { team: 'FF14', name: 'FF14', tag: 3, von: '18:00', bis: '19:30', ort: 'Halle', ab: '2027-03-10' }, { team: 'H1', name: 'H1', tag: 1, von: '19:30', bis: '21:00', ort: 'Halle' }] }] }));
     if (q.url === '/auth/v1/user') return a.writeHead(t && echt(t) ? 200 : 403).end('{}');
     const teile = []; for await (const c of q) teile.push(c);
     const r = await fetch(`http://127.0.0.1:${PR}${q.url.replace('/rest/v1', '')}`, { method: q.method, headers: { authorization: q.headers.authorization, 'content-type': 'application/json', ...(q.headers.prefer ? { prefer: q.headers.prefer } : {}) }, body: teile.length ? Buffer.concat(teile) : undefined });
@@ -20,7 +21,7 @@ const warte = async tun => { for (let i = 0; i < 75; i++) { try { return await t
   }).listen(0);
   const umgebung = { ...process.env, PGRST_DB_URI: DB, PGRST_DB_SCHEMAS: 'public', PGRST_DB_ANON_ROLE: 'anon', PGRST_JWT_SECRET: GEHEIM, PGRST_SERVER_PORT: PR, PGRST_SERVER_HOST: '127.0.0.1', PGRST_LOG_LEVEL: 'error' };
   prozesse.push(spawn('postgrest', [], { env: umgebung, stdio: ['ignore', 'ignore', 'inherit'] }));
-  prozesse.push(spawn('deno', ['run', '--allow-net', '--allow-env', 'index.ts'], { cwd: path.join(__dirname, '../supabase/functions/mcp'), stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${FN}`, SUPABASE_URL: `http://127.0.0.1:${tor.address().port}`, SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_x"}' } }));
+  prozesse.push(spawn('deno', ['run', '--allow-net', '--allow-env', 'index.ts'], { cwd: path.join(__dirname, '../supabase/functions/mcp'), stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${FN}`, SUPABASE_URL: `http://127.0.0.1:${tor.address().port}`, VEREIN_URL: `http://127.0.0.1:${tor.address().port}/verein`, SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_x"}' } }));
   const MCP = `http://127.0.0.1:${FN}/mcp`;
   await warte(() => fetch(`http://127.0.0.1:${PR}/`)); await warte(() => fetch(`${MCP}/oauth-protected-resource`));
 
@@ -35,7 +36,7 @@ const warte = async tun => { for (let i = 0; i < 75; i++) { try { return await t
   const wo = await (await fetch(`${MCP}/oauth-protected-resource`)).json(); assert.match(wo.resource, /\/functions\/v1\/mcp$/); assert.match(wo.authorization_servers[0], /\/auth\/v1$/);
 
   const start = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'probe', version: '1' } }); assert.equal(start.protocolVersion, '2025-06-18'); assert.match(start.instructions, /Schweizer Schreibweise/);
-  const { tools } = await rpc('tools/list', {}); assert.deepEqual(tools.map(t => t.name).sort(), ['training_speichern', 'trainings_lesen', 'uebung_anlegen', 'uebungen_lesen', 'uebungen_suchen', 'vorlagen_lesen']);
+  const { tools } = await rpc('tools/list', {}); assert.deepEqual(tools.map(t => t.name).sort(), ['training_speichern', 'trainings_lesen', 'uebung_anlegen', 'uebungen_lesen', 'uebungen_suchen', 'vereinstrainings_lesen', 'vorlagen_lesen']);
   assert.ok(!tools.some(t => /loeschen/.test(t.name)));
 
   let r = await ruf('uebungen_suchen', { text: '4:2 flach' }); assert.deepEqual([r.total, r.uebungen[0].id, r.uebungen[0].sterne], [1, 'frei', 4]);
@@ -44,6 +45,9 @@ const warte = async tun => { for (let i = 0; i < 75; i++) { try { return await t
   r = await ruf('uebungen_lesen', { ids: ['frei', 'zu1', 'x",y'] }); assert.equal(r.uebungen[0].coaching, 'Flach passen, (schnell)'); assert.equal(r.fehlen.length, 2, 'gesperrte Übung bleibt verborgen');
   r = await ruf('trainings_lesen', { von: '2027-03-01', bis: '2027-03-31' }); assert.equal(r.trainings[0].teile[0].uebung, 'Rondo 4 gegen 2');
   assert.match((await ruf('trainings_lesen', { von: '2020-01-01', bis: '2027-03-31' })).fehler, /100 Tage/);
+  assert.match((await ruf('vereinstrainings_lesen', { von: '2027-03-01', bis: '2027-03-31' })).hinweis, /noch kein Team/);
+  sql("insert into public.teams (person, name, fcf_team) select id, 'Meine FF14', 'FF14' from public.personen where name = 'Cleo'");
+  r = await ruf('vereinstrainings_lesen', { von: '2027-03-01', bis: '2027-03-31' }); assert.deepEqual(r.trainings.map(t => t.datum.slice(8)), ['01', '08', '10', '22', '24', '29', '31']); assert.deepEqual([r.trainings[0].team, r.pausen], ['Meine FF14', ['Ferien vom 2027-03-15 bis 2027-03-21']]);
   const vorlage = (await ruf('vorlagen_lesen', {})).vorlagen[0]; assert.equal((await ruf('vorlagen_lesen', { id: vorlage.id })).vorlagen[0].teile.length, 1);
 
   assert.match((await ruf('training_speichern', { titel: 'X' })).fehler, /Datum/); assert.match((await ruf('training_speichern', { id: '00000000-0000-4000-8000-000000000099' })).fehler, /gibt es nicht/);

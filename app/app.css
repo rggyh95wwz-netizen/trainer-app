@@ -81,6 +81,8 @@ h1:focus { outline: none; }
 .tag i { width: 6px; height: 6px; border-radius: 3px; margin-top: 4px; }
 .tag.belegt { color: var(--fg); }
 .tag.belegt i { background: currentColor; }
+.tag.offen { color: var(--fg); }
+.tag.offen i { box-shadow: inset 0 0 0 1.5px currentColor; }
 .tag.heute { box-shadow: inset 0 0 0 2px var(--linie); }
 .tag[aria-pressed=true] { background: var(--akzent); color: var(--auf-akzent); box-shadow: none; }
 .tageskarte { background: var(--karte); border-radius: 20px; padding: 18px 16px 16px; margin: 0 0 16px; display: grid; gap: 14px; }

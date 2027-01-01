@@ -76,6 +76,8 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
       if (u.pathname.includes('/object/skizzen/')) { server.skizzen.push(decodeURIComponent(u.pathname.split('/object/skizzen/')[1])); return json(200, { Key: 'x' }); }
       return json(204, {});
     });
+    await kontext.route('https://sudpqpimuisvokekmdoz.supabase.co/**', r => seite.ohneNetz ? r.abort() : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ heute: '2027-01-05', plaene: [{ art: 'winter', von: '2026-11-01', bis: '2027-03-31', pausen: [{ von: '2026-12-14', bis: '2027-01-06', grund: 'Winterpause' }], trainings: [
+      { team: 'FF14', name: 'Juniorinnen FF14', tag: 3, von: '18:00', bis: '19:30', ort: 'Halle Nord', raum: 'oben' }, { team: 'FF14', name: 'Juniorinnen FF14', tag: 5, von: '17:30', bis: '19:00', ort: 'Kunstrasen', raum: '1' }, { team: 'FF14', name: 'Juniorinnen FF14', tag: 5, von: '17:30', bis: '19:00', ort: 'Kunstrasen', raum: '2' }, { team: 'H1', name: '1. Mannschaft (2. Liga)', tag: 4, von: '19:00', bis: '20:30', ort: 'Kunstrasen' }] }] }) }));
     await seite.goto(adresse);
     await pruefe(seite, anfragen, tabellen);
     assert.deepStrictEqual(fehler, [], name);
@@ -285,6 +287,14 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.goto(`${adresse}#erfassen/b`); await s.getByLabel('Aufstellung').selectOption('lauf'); await s.getByLabel('Gruppe oder Team A').fill('5'); await s.getByText('mit 14 Personen aus: 2 Bahnen').waitFor(); await s.getByLabel('Material pro Feld').fill('5 Stangen'); await bild(s, 'tafel-angaben', true);
     await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual([db.uebungen[1].aufstellung, db.uebungen[1].gruppe_a, db.uebungen[1].material], ['lauf', 5, '5 Stangen']);
     await s.goto(`${adresse}#einpacken/t1`); await s.getByRole('button', { name: '15 Stangen' }).waitFor();
+  });
+  await lauf('Trainings vom FC Frauenfeld', plan(), async (s, anfragen, db) => {
+    await anmelden(s); await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByLabel('Welches Team trainierst du?').selectOption('FF14'); await s.getByText('Mi 18:00, Fr 17:30').waitFor(); assert.deepEqual([db.teams[0].name, db.teams[0].fcf_team], ['FF14', 'FF14']); await bild(s, 'verein-mehr', true);
+    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Mittwoch, 6. Januar' }).click(); await s.getByText('FC Frauenfeld: Winterpause bis Mittwoch, 6. Januar.').waitFor(); await s.getByRole('heading', { name: 'Kein Training geplant' }).waitFor();
+    await s.getByRole('button', { name: 'Freitag, 8. Januar, 1 noch zu planen' }).click(); await s.getByRole('heading', { name: 'FF14' }).waitFor(); await s.getByText('17:30 bis 19:00 · Kunstrasen · FC Frauenfeld').waitFor(); await bild(s, 'verein-start');
+    await s.getByRole('button', { name: 'Training planen' }).click(); await s.getByRole('heading', { name: 'Neues Training' }).waitFor(); const neu = db.trainings.at(-1); assert.deepEqual([neu.datum, neu.team_id, neu.beginn, neu.minuten], ['2027-01-08', db.teams[0].id, '17:30:00', 90]);
+    await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Freitag, 8. Januar, 1 Training' }).waitFor(); assert.equal(await s.getByText('Noch nicht geplant.').count(), 0);
+    await s.getByRole('link', { name: 'Mehr' }).first().click(); await s.getByRole('button', { name: 'Entfernen' }).click(); await s.getByRole('button', { name: 'Wirklich entfernen?' }).click(); await s.getByText('Entfernt.').waitFor(); assert.equal(db.teams[0].fcf_team, null);
   });
   await lauf('Claude verbinden und trennen', plan(), async (s, anfragen) => {
     server.oauth = { adresse: 'https://boese.test/x', grants: [{ client: { id: 'c', name: 'Claude' }, scopes: [], granted_at: '2027-01-01T08:00:00Z' }] };
