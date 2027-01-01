@@ -180,19 +180,22 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     assert.equal(await s.getByText('Für andere gesperrt').count(), 0);
     await s.getByRole('link', { name: 'Übungen' }).click(); await s.getByRole('link', { name: 'Mehr' }).click(); await s.getByRole('heading', { name: 'Konto' }).waitFor(); assert.equal(await s.getByText('einlesen').count(), 0);
   });
-  await lauf('Übungen einlesen', { person: inhaber }, async (s, anfragen) => {
+  await lauf('Übungen einlesen', { person: inhaber }, async (s, anfragen, db) => {
     await anmelden(s); await zuUebungen(s); await s.getByText('noch leer').waitFor(); await s.getByRole('link', { name: 'Mehr' }).first().click();
     const lies = async o => { await s.getByLabel('Datei').setInputFiles({ name: 'u.json', mimeType: 'application/json', buffer: Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)) }); await s.getByRole('button', { name: 'Einlesen' }).click(); };
     await lies('kein json'); await s.getByText('Diese Datei passt nicht.').waitFor();
-    const paket = { format: 'trainer-app-uebungen-1', quellen: [{ id: 'v', name: 'Verband', fremd: true }], uebungen: [{ id: 'x1', quelle: 'v', titel: 'Neu', teil: 'ue', fokus: 'TE', skizzen: ['bibliothek/1.svg'] }], vorlagen: [{ id: 'v1', code: 'T-1', titel: 'Start', minuten: 60, fokus: ['TE'], teile: [{ id: 'vt1', block: 'h1', uebung_id: 'x1', minuten: 60 }] }], skizzen: {} };
+    const paket = { format: 'trainer-app-uebungen-1', quellen: [{ id: 'v', name: 'Verband', fremd: true }], uebungen: [{ id: 'x1', quelle: 'v', titel: 'Neu', video: 'https://x.test/v', teil: 'ue', fokus: 'TE', skizzen: ['bibliothek/1.svg'] }], vorlagen: [{ id: 'v1', code: 'T-1', titel: 'Start', minuten: 60, fokus: ['TE'], teile: [{ id: 'vt1', block: 'h1', uebung_id: 'x1', minuten: 60 }] }], skizzen: {} };
     await lies(paket); await s.getByText('In der Datei fehlen Skizzen.').waitFor();
     paket.skizzen['bibliothek/1.svg'] = 'data:image/svg+xml;base64,PHN2Zy8+';
     await lies(paket); await s.getByText('Fertig. 1 neu, insgesamt 1. Vorlagen: 1.').waitFor(); assert.deepEqual(server.skizzen, ['bibliothek/1.svg']);
     await lies(paket); await s.getByText('Fertig. 0 neu').waitFor(); assert.equal(server.skizzen.length, 1, 'Skizze nicht doppelt laden');
     assert.equal(anfragen.find(a => a[0].endsWith('/uebungen') && a[2] === 'POST')[1][0].person, null);
+    const mehr = { ...paket, uebungen: [], vorlagen: [], bilder: { x1: { vorne: ['bibliothek/clip-1.webp', 'bibliothek/schritte-1.jpg'] }, fehlt: { vorne: [] } }, skizzen: { 'bibliothek/clip-1.webp': 'data:image/webp;base64,UklG', 'bibliothek/schritte-1.jpg': 'data:image/jpeg;base64,/9j/' } };
+    for (let i = 0; i < 2; i++) { await lies(mehr); await s.getByText('Neue Bilder bei 1 Übungen.').waitFor(); assert.deepEqual(db.uebungen[0].skizzen, ['bibliothek/clip-1.webp', 'bibliothek/schritte-1.jpg', 'bibliothek/1.svg']); }
     const teile = anfragen.filter(a => a[0].endsWith('/training_teile') && a[2] === 'POST'); assert.equal(teile.length, 1, 'Vorlage nicht doppelt füllen'); assert.equal(teile[0][1][0].training_id, 'v1');
     if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/mehr.png`, fullPage: true });
-    await zuUebungen(s); await s.getByText('1 Übung', { exact: true }).waitFor();
+    await zuUebungen(s); await s.getByText('1 Übung', { exact: true }).waitFor(); assert.equal(await s.locator('.bildkarte img').first().getAttribute('data-pfad'), 'bibliothek/1.svg', 'ruhige Skizze in der Liste');
+    await s.locator('.bildkarte').first().click(); await s.getByRole('img', { name: 'Bewegtes Bild zu Neu' }).waitFor(); assert.equal(await s.getByRole('img', { name: 'Schritt für Schritt: Neu' }).count(), 1); assert.equal(await s.getByText('Video ansehen').count(), 0);
   });
   await lauf('Übung erfassen, ändern und löschen', { person: inhaber, uebungen: viele().slice(0, 3), quellen: quellen(), trainings: [{ id: 't9', person: ID, vorlage: false, titel: 'Alt', datum: '2026-12-01', beginn: null, minuten: 60, fokus: [], ziele: '', rueckblick: '' }] }, async (s, anfragen, db) => {
     server.skizzen = []; await anmelden(s); await zuUebungen(s); await s.getByRole('link', { name: 'Neue Übung' }).click();

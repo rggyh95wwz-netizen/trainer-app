@@ -83,12 +83,12 @@ async function anlegen(knopf, status, bauen, ziel = 'planen') {
 /* Inhalt eines Teils, gleich in der Ansicht und auf dem Platz. Auf dem Platz zuerst nur das Wichtigste, der Rest zum Aufklappen. */
 function teilInhalt(x, kurz) {
   const u = uebungVon(x), titel = teilTitel(x);
-  const bilder = (u?.skizzen || []).map((p, i) => skizze(p, `Skizze ${i + 1} zu ${titel}`));
+  const bilder = (u?.skizzen || []).map((p, i) => skizze(p, bildName(u.skizzen, i, titel)));
   const coaching = teilText(x, 'coaching').split('\n').filter(z => z.trim());
   const vorne = [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, x.notiz ? el('section', {}, el('h2', {}, 'Notiz'), el('p', { class: 'absatz' }, x.notiz)) : null, kurz ? null : absatz('Material', x.material), absatz('Coaching', coaching.slice(0, kurz ? 3 : undefined).join('\n'))];
   const rest = [kurz ? absatz('Mehr Coaching', coaching.slice(3).join('\n')) : null, teilText(x, 'beschreibung') ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, teilText(x, 'beschreibung'))) : null,
     absatz('Organisation', teilText(x, 'organisation')), absatz('Variationen', teilText(x, 'variationen')), kurz ? absatz('Material', x.material) : null,
-    u?.video ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null,
+    videoKnopf(u),
     x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null].filter(Boolean);
   const feld = el('div', {}, ...vorne, ...(kurz && rest.length ? [el('details', { class: 'kasten', open: !x.notiz && !coaching.length }, el('summary', {}, 'Ablauf und mehr'), ...rest)] : rest));
   return { feld, bilder, leer: !feld.childElementCount };

@@ -77,9 +77,16 @@ async function skizzenZeigen(alleBilder) {
 const skizze = (pfad, alt) => el('img', { 'data-pfad': pfad, alt, loading: 'lazy', decoding: 'async',
   onerror: e => { links.delete(pfad); e.target.replaceWith(el('span', { class: 'leise' }, 'Skizze nicht geladen')); } });
 
+/* Aus Videos: «clip-…» läuft von selbst in Schleife, «schritte-…» zeigt vier Bilder mit kurzen Sätzen. Beides bringt das Einlesen. */
+const istClip = p => p.includes('/clip-'), istSchritte = p => p.includes('/schritte-');
+const bildName = (pfade, i, titel) => istClip(pfade[i]) ? `Bewegtes Bild zu ${titel}` : istSchritte(pfade[i]) ? `Schritt für Schritt: ${titel}` : pfade.length > 1 ? `Skizze ${i + 1} zu ${titel}` : `Skizze zu ${titel}`;
+const videoKnopf = u => u?.video && !u.skizzen.some(istClip) ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null;
+/* In Listen die ruhige, kleine Skizze. */
+const listenBild = u => u.skizzen.find(p => !istClip(p) && !istSchritte(p)) || u.skizzen[0];
+
 /* auswahl beim Planen: wohin (Link zur Ansicht) oder nehmen (Klick setzt die Übung ein). */
 function karte(u, auswahl) {
-  const w = wertung(u.id), bild = u.skizzen[0] ? skizze(u.skizzen[0], '') : null;
+  const w = wertung(u.id), bild = u.skizzen.length ? skizze(listenBild(u), '') : null;
   const marken = [w.favorit_kinder ? 'Favorit Kinder' : null, w.favorit_jugend ? 'Favorit Jugend' : null, u.gesperrt ? 'Gesperrt' : null].filter(Boolean);
   const inhalt = [el('span', { class: 'bild' }, bild || el('span', { class: 'ohne' }, 'Ohne Skizze')),
     el('span', { class: 'text' }, el('strong', {}, u.titel),
@@ -157,12 +164,12 @@ const absatz = (titel, text) => {
 function uebungZeigen(id, auswahl) {
   const u = bib.nachId.get(id), zurueck = [auswahl?.zurueck || '#uebungen', auswahl?.name || 'Übungen'];
   if (!u) return zeige(kopf('Übung', ...zurueck), el('p', {}, 'Diese Übung gibt es nicht oder sie ist gesperrt.'));
-  const bilder = u.skizzen.map((p, i) => skizze(p, u.skizzen.length > 1 ? `Skizze ${i + 1} zu ${u.titel}` : `Skizze zu ${u.titel}`));
+  const bilder = u.skizzen.map((p, i) => skizze(p, bildName(u.skizzen, i, u.titel)));
   zeige(kopf(u.titel, ...zurueck),
     auswahl?.nehmen ? el('button', { type: 'button', class: 'riesig', onclick: auswahl.nehmen }, 'Diese Übung nehmen') : null,
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')),
     bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null,
-    u.video ? el('p', {}, el('a', { class: 'knopf', href: u.video, target: '_blank', rel: 'noopener noreferrer' }, 'Video ansehen')) : null,
+    videoKnopf(u),
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
     absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen),
     auswahl ? null : wertungsfeld(u), auswahl ? null : aendernFeld(u), auswahl ? null : sperrfeld(u));
