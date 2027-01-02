@@ -22,14 +22,15 @@ async function alle(tabelle, spalten, ordnung) {
 }
 
 async function datenHolen(ich) {
-  const [uebungen, quellen, wertung, trainings, teile, teams] = await Promise.all([
+  const [uebungen, quellen, wertung, trainings, teile, teams, notizen] = await Promise.all([
     alle('uebungen', 'id, person, quelle, titel, teil, fokus, gruppe, typ, spielphase, feld, beschreibung, organisation, coaching, variationen, skizzen, video, video_ab, video_bis, video_extern, video_kommentar, varianten, aufbau, gesperrt, aufstellung, gruppe_a, gruppe_b, material', 'id'),
     alle('quellen', 'id, name, gesperrt', 'name'),
     alle('bewertungen', 'uebung_id, sterne, favorit_kinder, favorit_jugend, kommentar', 'uebung_id'),
     alle('trainings', 'id, person, team_id, vorlage, fuer_alle, code, titel, datum, beginn, minuten, anzahl, fokus, ziele, rueckblick, platz, aus_claude, vorher_id:vorher->training->>id', 'id'),
     alle('training_teile', 'id, training_id, pos, block, uebung_id, titel, minuten, organisation, beschreibung, coaching, variationen, material, notiz', 'id'),
-    alle('teams', 'id, person, name, fcf_team', 'name')]);
-  return { ich, uebungen, quellen, wertung, trainings, teile, teams };
+    alle('teams', 'id, person, name, fcf_team', 'name'),
+    alle('platz_notizen', 'id, person, training_id, uebung_id, teil, text, bild, erstellt', 'id')]);
+  return notizenDazu({ ich, uebungen, quellen, wertung, trainings, teile, teams, notizen });
 }
 /* roh ist der Stand, den offline.js auf dem Gerät ablegt. Der Rest sind Wege, schnell darin zu suchen. */
 function datenSetzen(roh, ohneNetz = null) {
@@ -185,7 +186,7 @@ function uebungZeigen(id, auswahl) {
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')), zuletztFeld(u),
     ...(v ? [lauf.length ? el('div', { class: 'skizzen' }, ...lauf) : null, wandel] : [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u, !auswahl && darfUebung(u))]),
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
-    absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen), kommentarFeld(u),
+    absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen), auswahl ? null : notizenZurUebung(u), kommentarFeld(u),
     auswahl ? null : wertungsfeld(u), auswahl ? null : aendernFeld(u), auswahl ? null : sperrfeld(u));
   skizzenZeigen([...lauf, ...bilder]); $('#ansicht h1').focus({ preventScroll: true });
 }

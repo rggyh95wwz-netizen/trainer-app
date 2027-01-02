@@ -42,7 +42,7 @@ addEventListener('click', e => {
 }, true);
 const wachBleiben = async () => { try { if (live && !live.sperre && document.visibilityState === 'visible') { const s = await navigator.wakeLock.request('screen'); if (!live) return s.release(); live.sperre = s; s.addEventListener('release', () => { if (live) live.sperre = null; }); } } catch { /* nicht unterstützt */ } };
 document.addEventListener('visibilitychange', wachBleiben);
-function platzEnde() { if (!live) return; clearInterval(live.uhr); live.sperre?.release(); window.speechSynthesis?.cancel(); ton?.close(); ton = live = null; }
+function platzEnde() { document.querySelectorAll('body > dialog').forEach(d => d.close()); document.querySelector('.merkhinweis')?.remove(); if (!live) return; clearInterval(live.uhr); live.sperre?.release(); window.speechSynthesis?.cancel(); ton?.close(); ton = live = null; }
 
 /* Ein Blatt über der Ansicht: Video oder Ablauf. Die Uhr läuft darunter weiter. */
 function platzBlatt(titel, ...inhalt) {
@@ -120,8 +120,10 @@ function platz(id) {
   const oben = el('div', { class: 'platzoben' },
     el('header', { class: 'platzkopf' }, el('a', { class: 'rund', href: t.vorlage ? `#training/${id}` : '#', 'aria-label': 'Platzansicht schliessen' }, icon('zu')), anzeige, los, el('div', { class: 'uhrzeit' }, el('span', { class: 'leise' }, 'Uhrzeit'), uhrzeit)), segmente,
     el('p', { class: 'leise platzteil' }, `Teil ${l.i + 1} von ${g.length} · ${blockName(block[0])}`), titelOben ? el('h1', { tabindex: '-1' }, titelOben) : null, hinweis, ton ? null : el('p', { class: 'platzhinweis tonhinweis' }, 'Tippe einmal auf den Bildschirm, dann kommen Ton und Ansage.'), andere, verschoben, ...wer);
+  /* Worauf sich eine Notiz bezieht: die Karte, die gerade zu sehen ist. */
+  const hier = () => { const x = karten[l.karte]?.q.x || block[0]; return { uebung_id: uebungVon(x)?.id || null, teil: [info?.titel || blockName(block[0]), x.id && nennen(x)].filter((s, i, a) => s && a.indexOf(s) === i).join(', ') }; };
   const fuss = el('div', { class: 'fuss' }, karten.length > 1 ? el('div', { class: 'blaettern' }, links, el('div', {}, punkte, stand), rechts) : null,
-    el('div', { class: 'reihe' }, el('button', { type: 'button', class: 'viereck', 'aria-label': 'Vorheriger Teil', disabled: l.i === 0, onclick: () => gehe(l.i - 1) }, icon('links')),
+    el('div', { class: 'reihe' }, el('button', { type: 'button', class: 'viereck', 'aria-label': 'Vorheriger Teil', disabled: l.i === 0, onclick: () => gehe(l.i - 1) }, icon('links')), el('button', { type: 'button', class: 'viereck plus', 'aria-label': 'Merken und mehr', onclick: () => merkBlatt(id, hier) }, icon('plus')),
       schluss ? el('a', { class: 'knopf weiterteil', href: `#rueckblick/${id}` }, el('strong', {}, 'Zum Rückblick'), icon('haken')) : el('button', { type: 'button', class: 'weiterteil', disabled: letzter, onclick: () => gehe(l.i + 1) }, el('span', {}, el('span', { class: 'leise' }, letzter ? 'Letzter Teil' : 'Nächster Teil'), naechster ? el('strong', {}, ` ${gruppenSchritt(id, l.i + 1)?.titel || teilTitel(naechster[0]) || blockName(naechster[0])}`) : null), icon('rechts'))));
   const seite = el('div', { class: 'platz' }, oben, bahn, fuss); zeige(seite);
   zeigeStand(l.karte); skizzenZeigen(karten.flatMap(k => k.bilder));

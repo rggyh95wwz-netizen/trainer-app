@@ -330,6 +330,61 @@ body:has(dialog[open]) { overflow: hidden; }
 .reihe > .weiterteil { padding: 4px 12px; }
 .weiterteil .leise { display: block; white-space: nowrap; font-weight: 400; font-size: .85rem; }
 .weiterteil strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.ort-platz .fuss .plus { background: #F26A1B; color: #14201A; }
+.ort-platz .fuss .plus svg { width: 28px; height: 28px; }
+/* Blatt «Merken und mehr» */
+.merkblatt h2.gross { margin-bottom: 8px; }
+.tasten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.tasten button { min-height: 78px; margin: 0; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 18px; background: var(--karte); color: inherit; font-size: .82rem; line-height: 1.1; overflow-wrap: normal; }
+.tasten svg { width: 28px; height: 28px; }
+.tasten .betont { background: #F26A1B; color: #14201A; }
+.merkfeld { margin-bottom: 14px; }
+.merkfeld[hidden] { display: none; }
+.merkblatt .meldung:empty { display: none; }
+.merkhinweis { position: fixed; z-index: 5; top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; max-width: 30rem; margin: 0 auto; padding: 6px 6px 6px 16px; display: flex; align-items: center; gap: 10px; border-radius: 18px; background: #0E1713; color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
+.merkhinweis span { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.merkhinweis button { width: auto; margin: 0; background: none; color: #D8F24A; }
+.platznotizzeile { display: flex; gap: 8px; align-items: start; padding: 8px 0; border-top: 1px solid var(--linie); }
+.platznotizzeile > div { flex: 1; min-width: 0; }
+.platznotizzeile p { margin: 0; }
+.platznotizzeile img { display: block; max-width: 100%; max-height: 50dvh; margin-top: 6px; border-radius: 12px; }
+.platznotizzeile .rund { background: none; color: var(--leise); }
+.platznotizzeile .sicher { background: var(--rot); color: var(--karte); }
+/* Helfer über den ganzen Bildschirm, immer dunkel */
+.werk { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; background: #000; color: #fff; padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+.werk[open] { display: flex; flex-direction: column; gap: 10px; }
+.werk button { margin: 0; background: #22302A; color: #fff; border-radius: 16px; }
+.werkkopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.werkkopf button { width: auto; }
+.werkkopf .name { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.werkflaeche { flex: 1; min-height: 0; width: 100%; max-width: 44rem; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.werkflaeche > * { flex: none; }
+.werkmitte { flex: 1 0 auto !important; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.werkwahl > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.werkwahl button { flex: 1 1 2.4rem; width: auto; padding: 8px 4px; }
+.werk .werkwahl [aria-pressed=true], .werk .werklos { background: #D8F24A; color: #0E1713; }
+.werk .werklos { min-height: 76px; font: 700 1.9rem/1 var(--titel); }
+.werkuhr, .werkzahl { font: 700 6rem/.95 var(--titel); font-variant-numeric: tabular-nums; }
+.werkuhr { text-align: center; }
+.werkbild ~ .werkuhr { margin: auto 0; }
+.werkuhr.gross { font-size: 8rem; }
+.werkteams { flex: 1 0 auto !important; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.werkteams button { min-height: 9rem; display: grid; place-content: center; justify-items: center; border-radius: 26px; font-size: 1.3rem; }
+.werkteams .werkzahl { font-size: 8.5rem; }
+.werk .farbe-blau { background: #2F6FE0; color: #fff; } .werk .farbe-gelb { background: #FFD400; color: #0E1713; } .werk .farbe-grau { background: #B8BEC2; color: #0E1713; } .werk .farbe-orange { background: #FF7A1A; color: #0E1713; }
+.werk .shot { min-height: 7rem; display: flex; align-items: center; justify-content: center; gap: 16px; border-radius: 26px; background: #fff; color: #000; }
+.werk .shot.rot { background: #D3261B; color: #fff; }
+.werkreihe { display: flex; gap: 8px; }
+.werkreihe > * { flex: 1; min-height: 56px; }
+.ruf { flex: 1 !important; display: grid; place-content: center; justify-items: center; gap: 10px; }
+.werkbild { display: grid; place-items: center; }
+.werkbild img { max-width: 100%; max-height: 42dvh; border-radius: 18px; background: #fff; }
+.werkkarte { flex: 1 0 auto !important; display: flex; }
+.werkkarte > * { flex: 1; min-width: 0; }
+.werkkarte .platzkarte { color: var(--fg); }
+.werkkarte .platzkarte button { background: var(--akzent); color: var(--auf-akzent); }
+@media (orientation: landscape) and (max-height: 31rem) { .werkuhr, .werkzahl, .werk .werkteams .werkzahl { font-size: 3rem; } .werkuhr.gross { font-size: 6rem; } .werkteams button { min-height: 4.5rem; padding: 4px; } .werk .shot { min-height: 3.5rem; padding: 2px; } .werkflaeche { gap: 6px; } .werkreihe > * { min-height: 48px; } .werk { padding-top: 6px; padding-bottom: 8px; } .werkmitte { gap: 10px; } .werk .werklos { min-height: 52px; } .werkbild img { max-height: 34dvh; } .tasten { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: no-preference) { .merkblatt[open] { animation: merkauf .2s ease-out; } @keyframes merkauf { from { transform: translateY(40%); } } }
 input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; }
 .bewertet { padding: 12px 16px 6px; }
 
@@ -352,7 +407,7 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
   .uhr { font-size: 2.8rem; } .segmente, .platzkopf { margin-bottom: 4px; }
   .platzoben h1 { font-size: 1.3rem; margin-bottom: 4px; } .kartentitel { font-size: 1.4rem; } .merk { font-size: 1rem; }
   .ort-platz .fuss { display: flex; } .ort-platz .fuss .viereck { width: 44px; min-height: 44px; } .ort-platz .fuss .reihe { flex: 1; min-width: 0; } .weiterteil { min-height: 44px; padding: 2px 8px; }
-  .blaettern { gap: 4px; font-size: .85rem; line-height: 1.1; } .blaettern > div { width: 5rem; } .weiterteil .leise { font-size: .75rem; } .punkte { gap: 4px; } .punkte .an { width: 14px; }
+  .blaettern { gap: 4px; font-size: .85rem; line-height: 1.1; } .blaettern > div { width: 2.6rem; } .punkte { flex-wrap: wrap; margin: 0; } .blaettern [role=status] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .weiterteil svg { display: none; } .weiterteil .leise { font-size: .75rem; } .punkte { gap: 4px; } .punkte .an { width: 14px; }
 }
 @media (min-width: 64rem) { .platz { max-height: 52rem; } .uhr { font-size: 5rem; } .uhrzeit .name { font-size: 2.2rem; } .kartentitel { font-size: 2rem; } .merk { font-size: 1.25rem; } }
 /* Planen am Computer: links das Blatt mit dem Rückblick, rechts die passenden Übungen. */

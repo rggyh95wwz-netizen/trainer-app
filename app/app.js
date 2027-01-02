@@ -13,7 +13,9 @@ function el(name, attribute = {}, ...kinder) {
 }
 /* Zeichen aus einfachen Strichen. Gezeichnet, nicht als Text, damit sie überall gleich aussehen. */
 const ZEICHEN = { links: 'M15 5l-7 7 7 7', rechts: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18', hoch: 'M12 19V5M6 11l6-6 6 6', runter: 'M12 5v14M6 13l6 6 6-6', plus: 'M12 5v14M5 12h14', spielen: 'M8 5l11 7-11 7z', minus: 'M5 12h14', haken: 'M5 12l5 5 9-10',
-  pause: 'M9 6v12M15 6v12', laden: 'M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7', kalender: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', feld: 'M3 5h18v14H3zM12 5v14M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', mehr: 'M5 7h14M5 12h14M5 17h14', sonne: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', zurueck: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2' };
+  pause: 'M9 6v12M15 6v12', laden: 'M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7', kalender: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', feld: 'M3 5h18v14H3zM12 5v14M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', mehr: 'M5 7h14M5 12h14M5 17h14', sonne: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', zurueck: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2',
+  groesser: 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6', kleiner: 'M10 4v6H4M14 20v-6h6M10 10L4 4M14 14l6 6', ball: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8l4 3-1.5 4.5h-5L8 11z', herz: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10', stift: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5 11a7 7 0 0 0 14 0M12 18v3', kamera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',
+  match: 'M4 5h16v14H4zM12 5v14M7 10v4M17 10v4', stoppuhr: 'M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 10v4l3 2M9 2h6', rufen: 'M4 10v4h3l7 4V6l-7 4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11', hantel: 'M3 9v6M6 6v12M6 12h12M18 6v12M21 9v6' };
 function icon(name) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ZEICHEN[name]); s.append(p); return s;
@@ -71,6 +73,7 @@ function codeEingabe(adresse, hinweis) {
 
 async function abmelden() {
   if (offen.size && !await speichereAlles()) return;   // zuerst sichern, sonst wäre die letzte Änderung weg
+  if (wartend.size && !await notizenSenden() && !confirm('Notizen vom Platz sind noch nicht gespeichert, weil das Netz fehlt. Trotzdem abmelden? Dann sind sie weg.')) return;
   await vergessen(); await db.auth.signOut({ scope: 'local' });
 }
 
@@ -79,7 +82,7 @@ const angemeldet = () => localStorage.getItem(`trainer-app-${window.UMGEBUNG}`) 
 async function ausSpeicher() {
   const g = angemeldet() ? await gemerkt() : null;
   if (!g || bib || anfrageOffen() && navigator.onLine) return !!bib;
-  datenSetzen(g, g.stand); seite(); return true;
+  datenSetzen(await notizenDazu(g), g.stand); seite(); return true;
 }
 let sitzungJetzt = null, geladen = 0, lauf = 0;
 async function start(sitzung) {
@@ -100,7 +103,7 @@ async function start(sitzung) {
     if (nr !== lauf || offen.size || laeuft) return;
     const erst = !bib || bib.ohneNetz, neu = erst || Date.now() - geladen > 6e5 || JSON.stringify(bib.roh) !== JSON.stringify(roh), y = scrollY; geladen = Date.now();
     if (!neu) return merken();   // nichts geändert: Seite stehen lassen
-    datenSetzen(roh); merken();
+    datenSetzen(roh); merken(); if (wartend.size) notizenSenden();
     if (anfrageOffen()) return freigabeZeigen();
     if (erst || !/^#(planen|erfassen|tafel|umbau|mehr|einpacken|rueckblick)/.test(location.hash)) { seite(); if (!erst) scrollTo(0, y); }
   } catch (e) {
