@@ -1,5 +1,5 @@
 'use strict';
-/* Was passt in welchen Teil? Jede Übung bekommt eine Art, jeder Teil nimmt nur bestimmte Arten. Dazu zählen Alter, Gruppengrösse und was zuletzt dran war.
+/* Was passt in welchen Teil? Jede Übung bekommt eine Art, jeder Teil nimmt nur bestimmte Arten. Dazu zählen Alter, Gruppengrösse und was das Team zuletzt gemacht hat.
    Die Art wird aus Teil, Gruppe, Typ und Spielerzahl der Übung gelesen, nicht gespeichert. */
 const ARTEN = { fang: 'Fangspiele', ball: 'Ballgefühl', vielseitig: 'Vielseitigkeit', lernen: 'Spielen lernen', duell: '1 gegen 1', ueberzahl: 'Überzahl', spiel: 'Kleine Spiele', match: 'Match und Turnier',
   torschuss: 'Torschuss', technik: 'Technik', warm: 'Aufwärmen', aktiv: 'Aktivierung', explosiv: 'Explosivität', kraft: 'Kraft und Stabilität', kopf: 'Kopfball', team: 'Team und Kopf', ausklang: 'Ausklang', skill: 'Ballhandling/Skills' };
@@ -34,7 +34,7 @@ const PASST = { fv: ['duell', 'spiel'], fs: ['spiel', 'duell'], eb: ['fang', 'ba
   tr: ['skill'], p1: ['warm', 'ball', 'fang'], p2: ['aktiv', 'kraft'], p3: ['explosiv'], h1: ['spiel', 'ueberzahl', 'lernen', 'duell'], h2: ['spiel', 'ueberzahl', 'duell', 'torschuss', 'technik', 'lernen', 'kopf', 'team'], sb: ['spiel', 'ueberzahl', 'duell'], zb: ['technik', 'torschuss', 'explosiv', 'kopf'], au: ['ausklang'] };
 const letztesSpiel = x => x.block === 'sp' && teileVon(x.training_id).filter(y => y.block === 'sp' && y.minuten).at(-1) === x;
 /* Die Big 4 stehen als Teile mit 0 Minuten beim Aufwärmen. */
-const artenFuer = x => { if (mitSkills(x)) return PASST.tr; const a = PASST[letztesSpiel(x) ? 'schluss' : x.block] || []; return !x.minuten && ['p1', 'ei'].includes(x.block) ? ['kraft', ...a] : a; };
+const artenFuer = x => { if (mitSkills(x)) return PASST.tr; const a = PASST[letztesSpiel(x) ? 'schluss' : x.block] || []; return !x.minuten && ['p1', 'ei', 'eb'].includes(x.block) ? ['kraft', ...a] : a; };
 
 /* Alter aus dem Teamnamen: FF11 sind Kinder bis 11 Jahre. Ohne Zahl entscheidet der Ablauf. */
 const alterVon = t => { const n = +(bib.roh.teams.find(x => x.id === t.team_id)?.name.match(/\d+/)?.[0] ?? 0); return n >= 5 && n <= 21 ? n : kinderAblauf(t) ? 10 : null; };
@@ -57,15 +57,14 @@ function personenFuer(x) {
 const angabeFuer = (u, p, schluss) => { const v = schluss && u.varianten?.length ? u.varianten.reduce((a, v) => v.a + v.b > a.a + a.b ? v : a) : passendeVariante(u, p); return v ? { art: 'spiel', a: v.a, b: v.b } : tafelAngabe(u); };
 /* Übungen für einen Teil, die besten zuerst. Zu wenige Kinder für ein Feld heisst: passt nicht. Nur das Schlussspiel geht auch mit zwei weniger. */
 function passende(x) {
-  const t = trainingVon(x.training_id), arten = artenFuer(x), p = personenFuer(x), frueh = new Date(`${t.vorlage ? tagText(new Date()) : t.datum}T12:00`); frueh.setDate(frueh.getDate() - 28);
-  const nah = new Set(bib.roh.trainings.filter(y => !y.vorlage && y.id !== t.id && y.datum >= tagText(frueh) && (t.vorlage || y.datum <= t.datum)).map(y => y.id)), zuletzt = new Set(bib.roh.teile.filter(y => nah.has(y.training_id)).map(y => y.uebung_id)), hier = new Set(teileVon(t.id).filter(y => y !== x).map(y => y.uebung_id)), liste = [];
+  const t = trainingVon(x.training_id), arten = artenFuer(x), p = personenFuer(x), vor = zuletztKarte(t), hier = new Set(teileVon(t.id).filter(y => y !== x).map(y => y.uebung_id)), liste = [];
   for (const u of bib.uebungen) {
     const art = artVon(u), i = arten.indexOf(art); if (i < 0 || !passtAlter(u, art, t)) continue;
     if (['fv', 'fs'].includes(x.block) && paare(u).length && !paare(u).some(([a, b]) => a <= 3 && b <= 3)) continue;
     /* Ein ganzer Spielblock hat mehrere Felder, das passt nur in einen langen Teil. Am Schluss spielen viele zusammen. */
     if (/^Spielblock/.test(u.titel) && !['sb', 'h1', 'h2'].includes(x.block) || letztesSpiel(x) && art === 'spiel' && paare(u).length && !paare(u).some(([a]) => a >= 4)) continue;
     const q = p ? angabeFuer(u, p, letztesSpiel(x)) : null, A = q && aufteilen(q, p), w = wertung(u.id); if (A?.knapp && !(letztesSpiel(x) && q.a + q.b - p <= 2)) continue;
-    liste.push({ u, art, s: (w.sterne || 0) * 2 + (w.favorit_kinder || w.favorit_jugend ? 4 : 0) - i * 3 - (zuletzt.has(u.id) ? 6 : 0) - (hier.has(u.id) ? 20 : 0) + (t.fokus.includes(u.fokus) ? 2 : 0) + (A ? 2 - A.rest / p * 8 - (letztesSpiel(x) ? 2 * (A.felder.length - 1) : 0) : 0) + (u.skizzen.length ? 1 : 0) + (videoArt(u) ? 1 : 0) });
+    liste.push({ u, art, s: (w.sterne || 0) * 2 + (w.favorit_kinder || w.favorit_jugend ? 4 : 0) - i * 3 - (vor.get(u.id) < NAH ? 6 : 0) - (hier.has(u.id) ? 20 : 0) + (t.fokus.includes(u.fokus) ? 2 : 0) + (A ? 2 - A.rest / p * 8 - (letztesSpiel(x) ? 2 * (A.felder.length - 1) : 0) : 0) + (u.skizzen.length ? 1 : 0) + (videoArt(u) ? 1 : 0) });
   }
   return liste.sort((a, b) => b.s - a.s || a.u.titel.localeCompare(b.u.titel, 'de'));
 }
@@ -82,9 +81,10 @@ function passendKnoepfe(setze) {
   const x = passtTeil, liste = x ? passende(x) : []; if (!liste.length) return null;
   const an = filter.passt === x.id, p = personenFuer(x), alter = alterVon(trainingVon(x.training_id)), zahl = {}; for (const { art } of liste) zahl[art] = (zahl[art] || 0) + 1;
   const knopf = (text, gedrueckt, tun, k) => el('button', { type: 'button', class: 'chip', 'data-passt': k, 'aria-pressed': String(gedrueckt), onclick: () => { tun(); document.querySelector(`[data-passt="${k}"]`)?.focus({ preventScroll: true }); } }, text);
-  const arten = artenFuer(x).filter(a => zahl[a]), name = letztesSpiel(x) ? 'Schlussspiel' : blockName(x);
+  const arten = artenFuer(x).filter(a => zahl[a]), name = teilName(x);
   return el('div', { class: 'stapel passend' },
     el('div', { class: 'paar', role: 'group', 'aria-label': 'Auswahl' }, ...[[true, 'Passend'], [false, 'Alle Übungen']].map(([ja, text]) => { const b = knopf(text, ja === an, () => setze({ ...LEER, q: filter.q, passt: ja ? x.id : '' }), ja ? 'ja' : 'nein'); b.className = 'wahl'; return b; })),
     an ? el('p', { class: 'leise' }, `Für «${name}»${p ? ` mit ${p} ${alter && alter <= 11 ? 'Kindern' : 'Personen'}${!gruppenPlan(x.training_id) ? '' : letztesSpiel(x) ? ' auf dem Feld' : ['sp', 'sl'].includes(x.block) ? ' pro Gruppe' : ''}` : ''}, das Beste zuerst.`) : null,
-    an && arten.length > 1 ? el('div', { class: 'vorschlaege', role: 'group', 'aria-label': 'Art' }, ...[['', 'Alle Arten'], ...arten.map(a => [a, `${ARTEN[a]} · ${zahl[a]}`])].map(([a, text]) => knopf(text, filter.art === a, () => setze({ art: a }), `art-${a}`))) : null);
+    an && arten.length > 1 ? el('div', { class: 'vorschlaege', role: 'group', 'aria-label': 'Art' }, ...[['', 'Alle Arten'], ...arten.map(a => [a, `${ARTEN[a]} · ${zahl[a]}`])].map(([a, text]) => knopf(text, filter.art === a, () => setze({ art: a }), `art-${a}`))) : null,
+    an ? el('div', { class: 'vorschlaege', role: 'group', 'aria-label': 'Zuletzt gemacht' }, ...[['', 'Egal wann'], ['nie', 'Noch nie'], ['lange', 'Lange her']].map(([k, text]) => knopf(text, filter.zeit === k, () => setze({ zeit: k }), `zeit-${k}`))) : null);
 }
