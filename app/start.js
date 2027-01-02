@@ -5,13 +5,13 @@ const heuteTag = () => tagText(new Date());
 const zuTag = d => { tag = d && d !== heuteTag() ? d : null; };
 const tagPlus = (s, n) => { const d = new Date(`${s}T12:00`); d.setDate(d.getDate() + n); return tagText(d); };
 const montagVon = s => tagPlus(s, -((new Date(`${s}T12:00`).getDay() + 6) % 7));
-const offeneTeile = id => teileVon(id).filter(x => !teilTitel(x)).length;
+const offeneTeile = id => teileSichtbar(id).filter(x => !teilTitel(x)).length;
 const bereichKlasse = x => ({ Hauptteil: 'haupt', Ausklang: 'aus' }[BLOECKE[x.block]?.bereich] || 'ein');
 
 function ablaufBalken(id) {
   const teile = teileVon(id).filter(x => x.minuten);
   if (!teile.length) return null;
-  return el('span', { class: 'ablauf', 'aria-hidden': 'true' }, ...teile.map(x => { const b = el('span', { class: bereichKlasse(x) + (x.block === 'fv' ? ' frei' : '') }, x.minuten < 4 ? '' : String(x.minuten)); b.style.flexGrow = x.minuten; return b; }));
+  return el('span', { class: 'ablauf', 'aria-hidden': 'true' }, ...teile.map(x => { const b = el('span', { class: bereichKlasse(x) + (x.block === 'fv' ? ' frei' : '') }, x.minuten < 4 ? '' : String(x.minuten)); b.style.flexGrow = x.minuten; return x.block === 'fv' ? freiAnteil(b, x.minuten) : b; }));
 }
 function tagesKarte(t) {
   const b = beginnMinuten(t), m = summe(t.id), vorbei = t.datum < heuteTag();
@@ -75,7 +75,7 @@ const materialStuecke = text => text.split(/[\n,;]/).map(m => m.trim()).filter(B
 function einpacken(id) {
   const t = trainingVon(id);
   if (!t) return zeige(kopf('Einpacken', '#', 'Trainings'), el('p', {}, 'Dieses Training gibt es nicht mehr.'));
-  const teile = teileVon(id), ohneZahl = m => m.replace(/^\d+ /, '').toLowerCase(), von = materialListe(teile),
+  const teile = teileSichtbar(id), ohneZahl = m => m.replace(/^\d+ /, '').toLowerCase(), von = materialListe(teile),
     /* Eine eigene Zahl geht vor. «Hütchen» ohne Zahl bekommt die gerechnete. */
     gezaehlt = t.anzahl ? tafelMaterial(teile, t.anzahl).filter(m => !von.some(e => e.toLowerCase() !== ohneZahl(m) && e.toLowerCase().includes(ohneZahl(m)))) : [],
     dinge = [...gezaehlt, ...von.filter(e => !gezaehlt.some(m => ohneZahl(m) === e.toLowerCase()))], aendern = darfAendern() && meins(t) && teile.length > 0;

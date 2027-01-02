@@ -116,10 +116,13 @@ function angaben(t, danach) {
     el('div', {}, el('span', { class: 'beschriftung' }, 'Fokus'), fokus), beschriftet('p-ziele', 'Lernziele', ziele)));
 }
 
+const angeglichen = new Set();
 function planen(id) {
   const t = trainingVon(id);
   if (!t || !meins(t)) return zeige(kopf('Training', '#', 'Trainings'), el('p', {}, 'Dieses Training gibt es nicht mehr.'));
   if (!darfAendern()) return zeige(kopf('Training', `#training/${id}`, 'Training'), el('p', {}, 'Ohne Netz kannst du das Training nur ansehen.'));
+  /* Einmal angleichen, dann neu zeichnen. Geht es nicht, bleibt das Training, wie es ist. */
+  if (altesFreiesSpiel(id) && !angeglichen.has(id)) { angeglichen.add(id); uebungenAngleichen(id).then(f => { if (!f && location.hash === `#planen/${id}`) planen(id); }); }
   const b = bauFuer(id), gross = breit.matches && bib.uebungen.length > 0;
   if (gross && !teileVon(id).some(x => x.id === b.an)) b.an = (teileVon(id).find(x => !teilTitel(x)) || teileVon(id)[0])?.id || null;
   const oben = kopf('', t.vorlage ? `#training/${id}` : '#', t.vorlage ? 'Vorlage' : 'Trainings'), titel = oben.querySelector('h1');
@@ -130,10 +133,10 @@ function planen(id) {
   const ordnen = liste => { liste.forEach((x, i) => { if (x.pos !== i + 1) aendere('training_teile', x, { pos: i + 1 }); }); };
   const knopfIn = (x, k) => teile.querySelector(`[data-teil="${x.id}"] [data-k="${k}"]`);
   const schieben = (x, um) => {
-    const l = teileVon(id), i = l.indexOf(x); if (!l[i + um]) return;
-    standMerken(id); [l[i], l[i + um]] = [l[i + um], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter').focus({ preventScroll: true });
+    const sicht = teileSichtbar(id), y = sicht[sicht.indexOf(x) + um], l = teileVon(id), i = l.indexOf(x), j = l.indexOf(y); if (!y) return;
+    standMerken(id); [l[i], l[j]] = [l[j], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter').focus({ preventScroll: true });
   };
-  const waehle = x => { b.an = x.id; const teil = BLOECKE[x.block]?.teil, fokus = BLOECKE[x.block]?.fokus; filter = { ...LEER, teil: teil && bib.uebungen.some(q => q.teil === teil) ? teil : '' }; if (filter.teil && fokus && bib.uebungen.some(q => q.teil === teil && q.fokus === fokus)) filter.fokus = fokus; if (['tr', 'fv'].includes(x.block) && x.minuten === 0 && bib.uebungen.some(istSkill)) filter = { ...LEER, q: 'Ballhandling' }; gezeigt = SEITE; };
+  const waehle = x => { b.an = x.id; const teil = BLOECKE[x.block]?.teil, fokus = BLOECKE[x.block]?.fokus; filter = { ...LEER, teil: teil && bib.uebungen.some(q => q.teil === teil) ? teil : '' }; if (filter.teil && fokus && bib.uebungen.some(q => q.teil === teil && q.fokus === fokus)) filter.fokus = fokus; gezeigt = SEITE; };
 
   /* Nur Zahlen und Texte, damit man beim Tippen nichts verliert. */
   function auffrischenTexte() {
@@ -188,7 +191,7 @@ function planen(id) {
         } }, el('span', {}, el('span', { class: 'leise' }, blockName(x)), el('strong', { class: 'name' })), el('strong', { class: 'dauer' })),
         an ? werkzeug(x) : null));
   }
-  function malen() { teile.replaceChildren(...teileVon(id).map(teilZeile)); auffrischenTexte(); }
+  function malen() { teile.replaceChildren(...teileSichtbar(id).map(teilZeile)); auffrischenTexte(); }
 
   const angabenFeld = angaben(t, auffrischenTexte), angabenStimmen = () => { for (const f of ['minuten', 'anzahl']) { const e = angabenFeld.querySelector(`#p-${f}`); if (e) e.value = t[f] ?? ''; } };
   const neuerTeil = el('div', { class: 'vorschlaege neuerteil', hidden: true, role: 'group', 'aria-label': 'Neuer Teil' }, ...Object.entries(BLOECKE).map(([k, w]) => el('button', { type: 'button', class: 'chip', onclick: async e => {

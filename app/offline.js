@@ -17,7 +17,7 @@ function merken() {
 async function skizzenMerken(c) {
   const bis = tagText(new Date(Date.now() + 7 * 864e5)), heute = tagText(new Date());
   const soll = new Set(bib.roh.trainings.filter(t => t.datum && t.datum >= heute && t.datum <= bis)
-    .flatMap(t => teileVon(t.id)).flatMap(x => uebungImTeil(x)?.skizzen || []));
+    .flatMap(t => teileVon(t.id)).flatMap(x => mitSkills(x) ? bib.uebungen.filter(istSkill).flatMap(u => u.skizzen) : uebungImTeil(x)?.skizzen || []));
   const vorne = ablage('skizze/'), da = new Set((await c.keys()).map(r => r.url).filter(u => u.startsWith(vorne)).map(u => u.slice(vorne.length)));
   for (const p of da) if (!soll.has(p)) await c.delete(vorne + p);
   const fehlt = [...soll].filter(p => !da.has(p));

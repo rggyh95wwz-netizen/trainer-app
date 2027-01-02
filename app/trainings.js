@@ -5,7 +5,7 @@ const BLOECKE = {
   p3: { bereich: 'Einstieg', name: 'Explosivität', minuten: 10, teil: 'p3' }, h1: { bereich: 'Hauptteil', name: 'Hauptteil 1', minuten: 15, teil: 'sf' },
   h2: { bereich: 'Hauptteil', name: 'Hauptteil 2', minuten: 15, teil: 'sf' }, sp: { bereich: 'Hauptteil', name: 'Spiel', minuten: 20, teil: 'spiel' },
   au: { bereich: 'Ausklang', name: 'Ausklang', minuten: 5, teil: 'aus' },
-  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' }, eb: { bereich: 'Einstieg', name: 'Aufwärmen mit Spass', minuten: 10, teil: 'ein' },
+  fv: { bereich: 'Einstieg', name: 'Freies Spiel, Start freiwillig', minuten: 20, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' }, eb: { bereich: 'Einstieg', name: 'Aufwärmen mit Spass', minuten: 10, teil: 'ein' },
   vi: { bereich: 'Hauptteil', name: 'Vielseitigkeit', minuten: 15, teil: 'ein', fokus: 'AT' }, sl: { bereich: 'Hauptteil', name: 'Spielen lernen', minuten: 15, teil: 'sf' }, sb: { bereich: 'Hauptteil', name: 'Spielblock', minuten: 30, teil: 'sf' }, zb: { bereich: 'Hauptteil', name: 'Technik und Schnelligkeit', minuten: 15, teil: 'ue' },
   tr: { bereich: 'Einstieg', name: 'Trinkpause', minuten: 5, teil: 'ein' }, we: { bereich: 'Einstieg', name: 'Wechsel', minuten: 2 }, go: { bereich: 'Hauptteil', name: 'Goalietraining', minuten: 0 } };
 const zwei = n => String(n).padStart(2, '0');
@@ -16,6 +16,8 @@ const uhr = m => `${zwei(Math.floor(m / 60) % 24)}:${zwei(m % 60)}`;
 
 const trainingVon = id => bib.roh.trainings.find(t => t.id === id);
 const teileVon = id => bib.roh.teile.filter(x => x.training_id === id).sort((a, b) => a.pos - b.pos);
+/* Ohne Goalietrainer bleiben die Teile fürs Goalietraining gespeichert, werden aber nirgends gezeigt. */
+const teileSichtbar = id => { const aus = trainingVon(id)?.platz?.goalie === false; return teileVon(id).filter(x => !(aus && x.block === 'go')); };
 const uebungVon = x => x.uebung_id ? bib.nachId.get(x.uebung_id) : null;
 const blockName = x => BLOECKE[x.block]?.name || 'Teil';
 const teilTitel = x => x.titel || uebungVon(x)?.titel || '';
@@ -90,7 +92,7 @@ function teilInhalt(x, kurz) {
   const u = uebungImTeil(x), titel = teilTitel(x);
   const bilder = (u?.skizzen || []).map((p, i) => skizze(p, bildName(u.skizzen, i, titel)));
   const coaching = teilText(x, 'coaching').split('\n').filter(z => z.trim());
-  const vorne = [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u), x.notiz ? el('section', {}, el('h2', {}, 'Notiz'), el('p', { class: 'absatz' }, x.notiz)) : null, kurz ? null : absatz('Material', x.material), absatz('Coaching', coaching.slice(0, kurz ? 3 : undefined).join('\n'))];
+  const vorne = [!kurz && mitSkills(x) ? el('p', {}, 'Auf dem Platz schlägt die App jede Minute einen anderen Skill vor.') : null, bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u), x.notiz ? el('section', {}, el('h2', {}, 'Notiz'), el('p', { class: 'absatz' }, x.notiz)) : null, kurz ? null : absatz('Material', x.material), absatz('Coaching', coaching.slice(0, kurz ? 3 : undefined).join('\n'))];
   const rest = [kurz ? absatz('Mehr Coaching', coaching.slice(3).join('\n')) : null, teilText(x, 'beschreibung') ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, teilText(x, 'beschreibung'))) : null,
     absatz('Feldgrösse', varianteVon(uebungVon(x), x.titel)?.feld), absatz('Organisation', teilText(x, 'organisation')), absatz('Variationen', teilText(x, 'variationen')), kurz ? absatz('Material', x.material) : null,
     x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null].filter(Boolean);
@@ -102,7 +104,7 @@ const materialListe = teile => [...new Map(teile.flatMap(x => x.material.split(/
 function trainingZeigen(id) {
   const t = trainingVon(id);
   if (!t) return zeige(kopf('Training', '#', 'Trainings'), el('p', {}, 'Dieses Training gibt es nicht mehr.'));
-  const teile = teileVon(id), z = zeiten(teile), b = beginnMinuten(t), m = summe(id), material = materialListe(teile);
+  const teile = teileSichtbar(id), z = zeiten(teile), b = beginnMinuten(t), m = summe(id), material = materialListe(teile);
   const status = el('p', { role: 'status' }), aendern = darfAendern();
   zeige(kopf(t.vorlage ? t.titel || 'Vorlage' : datumLang(t.datum), t.vorlage ? '#vorlagen' : '#', t.vorlage ? 'Vorlagen' : 'Trainings'),
     el('p', {}, [t.vorlage ? t.code : teamName(t), t.vorlage ? '' : t.titel, b === null ? '' : `${uhr(b)} bis ${uhr(b + m)}`, `${m} Min.`, t.anzahl ? `${t.anzahl} Personen` : '', t.fokus.map(f => FOKUS[f]).join(', ')].filter(Boolean).join(' · ')),
