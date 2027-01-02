@@ -161,7 +161,7 @@ function leiste(ort) {
 
 const breit = matchMedia('(min-width: 64rem)');
 breit.addEventListener('change', () => { if (bib && /^#(planen|platz)/.test(location.hash)) seite(); });
-const SEITEN = { uebungen: () => listeZeigen(), uebung: a => uebungZeigen(a), mehr: () => mehrZeigen(), erfassen: a => erfassen(a), neu: () => neuZeigen(), alle: () => trainingsListe(), vorlagen: () => vorlagenListe(), training: a => trainingZeigen(a),
+const SEITEN = { uebungen: () => listeZeigen(), uebung: a => uebungZeigen(a), mehr: () => mehrZeigen(), erfassen: a => erfassen(a), neu: () => neuZeigen(), grundsaetze: () => grundsaetzeZeigen(), alle: () => trainingsListe(), vorlagen: () => vorlagenListe(), training: a => trainingZeigen(a),
   platz: a => platz(a), einpacken: a => einpacken(a), tafel: (a, b) => tafel(a, b), umbau: a => umbau(a), rueckblick: a => rueckblick(a), planen: (a, b, c) => planenOderWaehlen(a, b, c) };
 const plaetze = new Map();   // Stelle, an der man in einer Liste war
 function seite() {

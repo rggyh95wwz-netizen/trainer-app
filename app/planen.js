@@ -263,7 +263,7 @@ function planen(id) {
   const plus = el('button', { type: 'button', class: 'plus', 'aria-label': 'Teil hinzufügen', 'aria-expanded': 'false', onclick: () => { neuerTeil.hidden = !neuerTeil.hidden; plus.setAttribute('aria-expanded', String(!neuerTeil.hidden)); if (!neuerTeil.hidden) neuerTeil.scrollIntoView({ block: 'nearest' }); } }, icon('plus'));
   const wohin = el('p', { class: 'leise' }, 'Ein Klick setzt die Übung ins Training ein.'), rechtsTitel = el('h2', { class: 'gross', 'aria-live': 'polite' }, 'Übungen'); let feld;
   tabelle.append(zeilenkopf, teile);
-  const plan = [oben, claudeHinweis(t, () => planen(id)), angabenFeld, stand, sagt, zurueck, ...(gross ? [el('div', { class: 'rollen' }, tabelle), legende, werkbank] : [teile]), status,
+  const plan = [oben, claudeHinweis(t, () => planen(id)), angabenFeld, grundsatzZeile(t), stand, sagt, zurueck, ...(gross ? [el('div', { class: 'rollen' }, tabelle), legende, werkbank] : [teile]), status,
     el('section', { class: 'nachher', 'aria-label': 'Zeit und Umbau' }, el('div', { class: 'zeile' }, total, t.vorlage ? null : el('a', { class: 'verweis', href: `#umbau/${id}` }, 'Umbau ansehen')), kurz, kurzhilfeFeld(id, () => { angabenStimmen(); malen(); })),
     el('div', { class: 'fuss' }, speicherStatus(), neuerTeil, fuss)];
 
