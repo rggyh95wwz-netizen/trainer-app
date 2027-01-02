@@ -11,7 +11,7 @@ const bereichKlasse = x => ({ Hauptteil: 'haupt', Ausklang: 'aus' }[BLOECKE[x.bl
 function ablaufBalken(id) {
   const teile = teileVon(id).filter(x => x.minuten);
   if (!teile.length) return null;
-  return el('span', { class: 'ablauf', 'aria-hidden': 'true' }, ...teile.map(x => { const b = el('span', { class: bereichKlasse(x) }, String(x.minuten)); b.style.flexGrow = x.minuten; return b; }));
+  return el('span', { class: 'ablauf', 'aria-hidden': 'true' }, ...teile.map(x => { const b = el('span', { class: bereichKlasse(x) + (x.block === 'fv' ? ' frei' : '') }, x.minuten < 4 ? '' : String(x.minuten)); b.style.flexGrow = x.minuten; return b; }));
 }
 function tagesKarte(t) {
   const b = beginnMinuten(t), m = summe(t.id), vorbei = t.datum < heuteTag();

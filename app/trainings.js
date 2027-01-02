@@ -4,7 +4,10 @@ const BLOECKE = {
   p1: { bereich: 'Einstieg', name: 'Aufwärmen', minuten: 12, teil: 'p1' }, p2: { bereich: 'Einstieg', name: 'Aktivierung', minuten: 8, teil: 'p2' },
   p3: { bereich: 'Einstieg', name: 'Explosivität', minuten: 10, teil: 'p3' }, h1: { bereich: 'Hauptteil', name: 'Hauptteil 1', minuten: 15, teil: 'sf' },
   h2: { bereich: 'Hauptteil', name: 'Hauptteil 2', minuten: 15, teil: 'sf' }, sp: { bereich: 'Hauptteil', name: 'Spiel', minuten: 20, teil: 'spiel' },
-  au: { bereich: 'Ausklang', name: 'Ausklang', minuten: 5, teil: 'aus' } };
+  au: { bereich: 'Ausklang', name: 'Ausklang', minuten: 5, teil: 'aus' },
+  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' },
+  vi: { bereich: 'Hauptteil', name: 'Vielseitigkeit', minuten: 15, teil: 'ein', fokus: 'AT' }, sl: { bereich: 'Hauptteil', name: 'Spielen lernen', minuten: 15, teil: 'sf' }, sb: { bereich: 'Hauptteil', name: 'Spielblock', minuten: 30, teil: 'sf' }, zb: { bereich: 'Hauptteil', name: 'Technik und Schnelligkeit', minuten: 15, teil: 'ue' },
+  we: { bereich: 'Einstieg', name: 'Wechsel', minuten: 2 }, go: { bereich: 'Hauptteil', name: 'Goalietraining', minuten: 0 } };
 const zwei = n => String(n).padStart(2, '0');
 const tagText = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
 const datumLang = s => new Date(`${s}T12:00`).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: s.slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' });
@@ -59,13 +62,15 @@ function leeresTraining(datum, angaben = vereinAngaben(datum)) {
   /* Big 4: je eine Übung für Fussgelenk, Knie, Hüfte und Hamstrings, reihum die nächsten nach dem letzten Training. */
   const nr = letztes && teileVon(letztes.id).map(x => x.uebung_id?.match(/^B4-(?:FU|KN|HÜ|HA)([1-4])$/)?.[1]).find(Boolean);
   const big4 = ['FU', 'KN', 'HÜ', 'HA'].map(b => `B4-${b}${nr ? nr % 4 + 1 : 1}`).filter(x => bib.nachId.has(x));
-  const teile = Object.keys(BLOECKE).flatMap(b => [leererTeil(id, 0, b), ...(b === 'p1' ? big4.map(uebung_id => leererTeil(id, 0, 'p1', { uebung_id, minuten: 0 })) : [])]);
-  return { training: { id, person: bib.ich.id, team_id: letztes?.team_id || null, vorlage: false, fuer_alle: false, code: null, titel: '', datum, beginn: letztes?.beginn || null, minuten: 90, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...angaben }, teile };
+  const team_id = angaben.team_id || letztes?.team_id || null, ablauf = ablaufFuerTeam(team_id), vor = ABLAEUFE[ablauf].vor || 0, basis = { beginn: letztes ? spaeter(letztes.beginn, vorVon(letztes.id)) : null, minuten: 90, ...angaben };
+  const teile = ablaufTeile(id, ablauf).flatMap(s => [...s, ...(['p1', 'ei'].includes(s[0].block) ? big4.map(uebung_id => leererTeil(id, 0, s[0].block, { uebung_id, minuten: 0 })) : [])]);
+  return { training: { id, person: bib.ich.id, team_id, vorlage: false, fuer_alle: false, code: null, titel: '', datum, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...basis, beginn: spaeter(basis.beginn, -vor), minuten: basis.minuten + vor }, teile };
 }
 function kopie(t, aenderung) {
   const id = neueId(), letztes = bib.roh.trainings.filter(x => !x.vorlage && meins(x)).sort((a, b) => b.datum.localeCompare(a.datum))[0];
   const { erstellt, geaendert, aus_claude, vorher_id, ...rest } = t;
-  const training = { ...rest, id, person: bib.ich.id, vorlage: false, fuer_alle: false, code: null, rueckblick: '', datum: tagText(new Date()), ...(t.vorlage ? { team_id: letztes?.team_id || null, beginn: letztes?.beginn || null, ...(aenderung?.datum ? vereinAngaben(aenderung.datum) : {}) } : {}), ...aenderung };
+  const frueher = a => ({ ...a, beginn: spaeter(a.beginn, -vorVon(t.id)) });   // ein Ablauf mit freiem Spiel beginnt vor der Trainingszeit
+  const training = { ...rest, id, person: bib.ich.id, vorlage: false, fuer_alle: false, code: null, rueckblick: '', datum: tagText(new Date()), ...(t.vorlage ? frueher({ team_id: letztes?.team_id || null, beginn: letztes ? spaeter(letztes.beginn, vorVon(letztes.id)) : null, ...(aenderung?.datum ? vereinAngaben(aenderung.datum) : {}) }) : {}), ...aenderung };
   /* Eine Übung kann inzwischen gesperrt sein. Dann bleibt nur der Titel. */
   return { training, teile: teileVon(t.id).map(x => ({ id: neueId(), training_id: id, ...Object.fromEntries(TEILFELDER.map(f => [f, x[f]])), uebung_id: uebungVon(x) ? x.uebung_id : null })) };
 }
@@ -106,7 +111,7 @@ function trainingZeigen(id) {
         : el('a', { class: 'knopf voll', href: `#platz/${id}` }, 'Auf den Platz'),
       aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Ändern') : null, t.vorlage ? null : el('a', { class: 'knopf', href: `#umbau/${id}` }, 'Umbau')), status, anmeldungListe(anmeldungZu(t)), claudeHinweis(t, () => trainingZeigen(id)),
     absatz('Lernziele', t.ziele), material.length ? absatz('Material', material.join('\n')) : null,
-    ablaufBalken(id), el('div', { class: 'teile' }, ...teile.map((x, i) => {
+    ablaufBalken(id), haelften(id) ? el('details', { class: 'kasten', open: true }, el('summary', {}, 'Gruppen und Trainer'), gruppenBild(id)) : null, el('div', { class: 'teile' }, ...teile.map((x, i) => {
       const { feld, bilder, leer } = teilInhalt(x);
       return el('details', { ontoggle: e => { if (e.target.open) skizzenZeigen(bilder.filter(k => !k.src)); } },
         el('summary', {}, el('span', {}, el('span', { class: 'leise' }, [blockName(x), zeitText(t, z[i])].filter(Boolean).join(' · ')), el('strong', {}, teilTitel(x) || 'Noch offen'))),
