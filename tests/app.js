@@ -590,6 +590,13 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     s.ohneNetz = true; await s.getByLabel('Thema').fill('Neu'); await s.clock.runFor(1000); await s.getByText('Keine Verbindung. Deine Änderungen').waitFor(); assert.equal(db.trainings[0].titel, 'Umschalten');
     s.ohneNetz = false; await s.clock.runFor(9000); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.equal(db.trainings[0].titel, 'Neu');
   });
+  await lauf('Änderung vom andern Gerät', plan(), async (s, anfragen, db) => {
+    const zurueck = async () => { await s.clock.runFor(6000); const n = anfragen.filter(a => a[0].endsWith('/trainings')).length; await s.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); for (let k = 0; anfragen.filter(a => a[0].endsWith('/trainings')).length === n; k++) { assert.ok(k < 50, 'Beim Zurückkommen wird nicht nachgeschaut'); await s.waitForTimeout(50); } await s.waitForTimeout(300); };
+    await anmelden(s); await s.getByRole('heading', { name: 'Umschalten' }).waitFor();
+    await s.evaluate(() => { document.querySelector('#ansicht').firstElementChild.dataset.alt = '1'; }); await zurueck();
+    assert.equal(await s.locator('[data-alt]').count(), 1, 'Ohne Änderung bleibt die Seite stehen');
+    db.trainings.find(t => t.id === 't1').titel = 'Vom Computer'; await zurueck(); await s.getByRole('heading', { name: 'Vom Computer' }).waitFor();
+  });
   const heute = plan(), d = new Date(); delete heute.uhr; heute.trainings[0].datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; heute.trainings[0].beginn = null;
   await lauf('Ohne Netz öffnen, beim Abmelden alles löschen', { ...heute, huelle: true }, async s => {
     await anmelden(s); await s.getByRole('heading', { name: 'Umschalten' }).waitFor();

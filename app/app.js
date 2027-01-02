@@ -97,19 +97,20 @@ async function start(sitzung) {
     if (!ich || !ich.aktiv) { bib = null; band(); fuss(false); $('#leiste').hidden = true; await vergessen(); return zeige(el('h1', {}, 'Kein Zugang'), el('p', {}, 'Diese Adresse ist nicht eingeladen oder wurde gesperrt.'), el('button', { type: 'button', onclick: abmelden }, 'Abmelden')); }
     const roh = await datenHolen({ ...ich, id: sitzung.user.id });
     if (nr !== lauf || offen.size || laeuft) return;
-    const erst = !bib || bib.ohneNetz; geladen = Date.now();
+    const erst = !bib || bib.ohneNetz, neu = erst || Date.now() - geladen > 6e5 || JSON.stringify(bib.roh) !== JSON.stringify(roh), y = scrollY; geladen = Date.now();
+    if (!neu) return merken();   // nichts geändert: Seite stehen lassen
     datenSetzen(roh); merken();
     if (anfrageOffen()) return freigabeZeigen();
-    if (erst || !/^#(planen|erfassen|tafel|umbau|mehr|einpacken|rueckblick)/.test(location.hash)) seite();
+    if (erst || !/^#(planen|erfassen|tafel|umbau|mehr|einpacken|rueckblick)/.test(location.hash)) { seite(); if (!erst) scrollTo(0, y); }
   } catch (e) {
     if (nr !== lauf || await ausSpeicher()) return;
     zeige(el('h1', {}, 'Trainer-App'), meldung(fehlertext(e)), el('button', { type: 'button', onclick: () => start(sitzung) }, 'Nochmals versuchen'));
   }
 }
 /* Zurück in der App oder wieder am Netz: neu laden, was anderswo geändert wurde. Nicht mitten im Bearbeiten. */
-function auffrischen(sofort) {
+function auffrischen(sofort, ab = 5e3) {
   if (!sitzungJetzt || offen.size || laeuft || document.visibilityState !== 'visible' || /^#(planen|erfassen|tafel|umbau)/.test(location.hash) && !bib?.ohneNetz) return;
-  if (sofort || bib?.ohneNetz || Date.now() - geladen > 6e5) { start(sitzungJetzt); navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); }
+  if (sofort || bib?.ohneNetz || Date.now() - geladen > ab) { start(sitzungJetzt); navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); }
 }
 document.addEventListener('visibilitychange', () => auffrischen());
 addEventListener('online', () => auffrischen(true));
@@ -144,7 +145,7 @@ function seite() {
 }
 let ortJetzt = location.hash, neueVersion = false;
 addEventListener('scroll', () => { if (bib && ortJetzt === location.hash) plaetze.set(ortJetzt, scrollY); }, { passive: true });
-addEventListener('hashchange', async () => { seite(); ortJetzt = location.hash; if (neueVersion && (!offen.size || await speichereAlles())) location.reload(); });
+addEventListener('hashchange', async () => { seite(); ortJetzt = location.hash; auffrischen(false, 6e4); if (neueVersion && (!offen.size || await speichereAlles())) location.reload(); });
 history.scrollRestoration = 'manual';
 
 if ('serviceWorker' in navigator) {
