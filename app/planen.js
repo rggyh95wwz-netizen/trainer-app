@@ -67,7 +67,7 @@ function verteilt(id, um, ohne) {
   if (um > 0) { const ziel = spielTeil(id) || teileVon(id).filter(x => x.minuten && bereichKlasse(x) === 'haupt').at(-1); if (!ziel) return null; plan.set(ziel.id, plan.get(ziel.id) + um); }
   return plan;
 }
-const spielTeil = id => teileVon(id).filter(x => x.block === 'sp' && x.minuten).at(-1);
+const spielTeil = id => teileVon(id).filter(x => ['sp', 'sb'].includes(x.block) && x.minuten).at(-1);
 /* Vorschläge zum Antippen. Reine Rechenregeln, ohne KI. */
 function vorschlaege(id) {
   const t = trainingVon(id), m = summe(id), liste = [], sp = spielTeil(id);
@@ -133,7 +133,7 @@ function planen(id) {
     const l = teileVon(id), i = l.indexOf(x); if (!l[i + um]) return;
     standMerken(id); [l[i], l[i + um]] = [l[i + um], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter').focus({ preventScroll: true });
   };
-  const waehle = x => { b.an = x.id; const teil = BLOECKE[x.block]?.teil; filter = { ...LEER, teil: bib.uebungen.some(q => q.teil === teil) ? teil : '' }; gezeigt = SEITE; };
+  const waehle = x => { b.an = x.id; const teil = BLOECKE[x.block]?.teil, fokus = BLOECKE[x.block]?.fokus; filter = { ...LEER, teil: teil && bib.uebungen.some(q => q.teil === teil) ? teil : '' }; if (filter.teil && fokus && bib.uebungen.some(q => q.teil === teil && q.fokus === fokus)) filter.fokus = fokus; gezeigt = SEITE; };
 
   /* Nur Zahlen und Texte, damit man beim Tippen nichts verliert. */
   function auffrischenTexte() {
@@ -142,7 +142,7 @@ function planen(id) {
     l.forEach((x, i) => {
       const zeile = teile.querySelector(`[data-teil="${x.id}"]`); if (!zeile) return;
       zeile.querySelector('.von').textContent = !x.minuten ? 'dazu' : beginn === null ? `${z[i].von}′` : uhr(beginn + z[i].von);
-      zeile.querySelector('.dauer').textContent = x.minuten ? `${x.minuten}′` : ''; zeile.querySelector('.teilkopf').style.minHeight = `${Math.max(52, Math.min(x.minuten, 45) * 3.6)}px`;
+      zeile.querySelector('.dauer').textContent = x.minuten ? `${x.minuten}′` : ''; zeile.querySelector('.teilkopf').style.minHeight = `${Math.max(x.block === 'we' ? 44 : 52, Math.min(x.minuten, 45) * 3.6)}px`;
       const name = zeile.querySelector('.name'); name.textContent = teilTitel(x) || 'Übung wählen'; name.classList.toggle('offen', !teilTitel(x));
     });
     total.textContent = [`${m} von ${t.minuten} Minuten${m > t.minuten ? `, ${m - t.minuten} zu viel` : ''}`, t.vorlage ? '' : datumKurz(t.datum), teamName(t), t.anzahl ? `${t.anzahl} Personen` : ''].filter(Boolean).join(' · ');
@@ -197,7 +197,7 @@ function planen(id) {
     status.textContent = ''; bib.roh.teile.push(x); merken(); neuerTeil.hidden = true; plus.setAttribute('aria-expanded', 'false'); b.alt = []; if (gross) { waehle(x); feld.setze({}); } else b.an = x.id; malen(); knopfIn(x, 'kopf').focus(); knopfIn(x, 'kopf').scrollIntoView({ block: 'center' });
   } }, icon('plus'), w.name)));
   const plus = el('button', { type: 'button', class: 'plus', 'aria-label': 'Teil hinzufügen', 'aria-expanded': 'false', onclick: () => { neuerTeil.hidden = !neuerTeil.hidden; plus.setAttribute('aria-expanded', String(!neuerTeil.hidden)); if (!neuerTeil.hidden) neuerTeil.scrollIntoView({ block: 'nearest' }); } }, icon('plus'));
-  const plan = [oben, total, speicherStatus(), claudeHinweis(t, () => planen(id)), kurz, kurzhilfeFeld(id, () => { angabenStimmen(); malen(); }), sagt, angabenFeld, teile, status,
+  const plan = [oben, total, speicherStatus(), claudeHinweis(t, () => planen(id)), kurz, kurzhilfeFeld(id, () => { angabenStimmen(); malen(); }), sagt, angabenFeld, ablaufFeld(id, fokus => { planen(id); $(fokus)?.focus({ preventScroll: true }); }), teile, status,
     el('div', { class: 'fuss' }, neuerTeil, el('div', { class: 'reihe' }, plus, t.vorlage || gross ? el('a', { class: 'knopf voll riesig', href: t.vorlage ? `#training/${id}` : '#' }, 'Fertig') : el('a', { class: 'knopf voll riesig', href: `#platz/${id}` }, 'Auf den Platz')))];
 
   /* Am Computer: Übungen links, Training rechts. Ein Klick setzt die Übung ein und geht zum nächsten offenen Teil. */

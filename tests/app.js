@@ -24,9 +24,10 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
   const browser = await chromium.launch();
 
   const bild = async (s, name, ganz = false) => { if (process.env.BILDER) { await s.waitForTimeout(300); await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: ganz }); } };
-  /* NUR=Text führt nur passende Fälle aus. */
+  /* NUR=Text führt nur passende Fälle aus, TEIL=1/4 jeden vierten ab dem ersten. */
+  const [teilNr, teilVon] = (process.env.TEIL || '1/1').split('/').map(Number); let fallNr = 0;
   async function lauf(name, { person, codeFalsch = false, unbekannt = false, uebungen = [], quellen = [], bewertungen = [], trainings = [], training_teile = [], teams = [], verein_zugang = [], schreibfehler = false, huelle = false, uhr, gross = false, dunkel = false }, pruefe) {
-    if (process.env.NUR && !name.includes(process.env.NUR)) return;
+    if (process.env.NUR && !name.includes(process.env.NUR) || fallNr++ % teilVon !== teilNr - 1) return;
     const kontext = await browser.newContext({ viewport: gross ? { width: 1280, height: 800 } : { width: 390, height: 844 }, colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: huelle ? 'allow' : 'block' }), seite = await kontext.newPage(), fehler = [], anfragen = [], tabellen = { uebungen, quellen, bewertungen, trainings, training_teile, teams, verein_zugang };
     if (uhr) await seite.clock.install({ time: new Date(uhr) });
     seite.setDefaultTimeout(8000);
@@ -480,6 +481,30 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('button', { name: 'Zwei Gruppen' }).click(); await s.locator('.umbauliste button').nth(2).click(); await s.getByText('wechseln sie.').waitFor(); await bild(s, 'umbau-gruppen', true);
     await s.clock.runFor(1500); await s.locator('.speicher').getByText('Gespeichert.').waitFor(); assert.deepEqual(db.trainings[0].platz, { teil: 'ganz', zaun: 'kurz', tore: 4, mini: 4, trainer: 2, gruppen: true });
     await s.evaluate(() => { location.hash = 'platz/t1'; }); await s.getByRole('button', { name: 'Nächster Teil' }).click(); await s.getByText('Gruppe 1 ist hier').waitFor(); await s.getByRole('button', { name: 'Nächster Teil' }).click(); await s.getByText('Gruppen wechseln.').waitFor();
+  });
+  const fuerAblauf = plan(), F11 = '00000000-0000-4000-8000-0000000000f1'; fuerAblauf.teams = [{ id: F11, person: ID, name: 'FF11' }]; Object.assign(fuerAblauf.trainings[0], { team_id: F11, anzahl: 19 });
+  fuerAblauf.training_teile = [teil('p1', 't1', 1, 'p1', 12, { titel: 'Fangen' }), teil('big', 't1', 2, 'p1', 0, { uebung_id: 'b' }), teil('p2', 't1', 3, 'p2', 8, { titel: 'Aktiv' }), teil('p3', 't1', 4, 'h1', 15, { uebung_id: 'a', notiz: 'Laut sein' }), teil('p4', 't1', 5, 'h2', 15), teil('p5', 't1', 6, 'sp', 20, { uebung_id: 'c' }), teil('p6', 't1', 7, 'au', 5, { titel: 'Kreis' })];
+  await lauf('Ablauf wählen und Gruppen', fuerAblauf, async (s, anfragen, db) => {
+    const teile = id => db.training_teile.filter(x => x.training_id === id).sort((a, b) => a.pos - b.pos), sichern = async () => { await s.clock.runFor(1500); await s.waitForFunction(() => !offen.size && !laeuft); };
+    await anmelden(s); await s.getByRole('link', { name: 'Ändern' }).click(); await s.getByText('Ablauf: eigener', { exact: true }).click(); await bild(s, 'ablauf-wahl', true);
+    await s.getByRole('button', { name: /^DFB/ }).click(); await s.getByText('ist dafür kein Platz: «Aktiv», «Kreis»').waitFor(); await s.getByRole('button', { name: 'Abbrechen' }).click(); assert.equal(teile('t1').length, 7, 'Abbrechen ändert nichts');
+    await s.getByRole('button', { name: 'Kinder in Gruppen' }).click(); await s.getByText('Ablauf: Kinder in Gruppen', { exact: true }).waitFor(); await sichern();
+    assert.deepEqual(teile('t1').map(x => [x.pos, x.block, x.minuten, x.uebung_id || x.titel]), [['fv', 10, 'Freiwillig, Kinder kommen dazu'], ['fs', 10, 'Alle sind da'], ['ei', 10, 'Fangen'], ['ei', 0, 'b'], ['we', 2, 'Wechsel in die Gruppen'], ['vi', 15, ''], ['go', 0, 'Goalies Gruppe 1'], ['sp', 15, 'Aktiv'], ['we', 2, 'Gruppen tauschen'], ['sl', 15, 'a'], ['go', 0, 'Goalies Gruppe 2'], ['sp', 15, 'c'], ['we', 1, 'Zusammenkommen'], ['au', 5, 'Kreis']].map((x, i) => [i + 1, ...x]));
+    assert.deepEqual([db.trainings[0].beginn, db.trainings[0].minuten, teile('t1')[9].notiz], ['17:50:00', 100, 'Laut sein']); await s.getByText('100 von 100 Minuten').waitFor();
+    const g = n => s.getByRole('group', { name: 'Gruppen', exact: true }).getByRole('button', { name: String(n), exact: true }); assert.equal(await g(2).getAttribute('aria-pressed'), 'true', 'zwei Trainer, zwei Gruppen');
+    await s.getByRole('button', { name: 'Ein Trainer mehr' }).click(); assert.equal(await g(3).getAttribute('aria-pressed'), 'true'); await s.getByText('Gruppe A, 7 Kinder').first().waitFor(); await bild(s, 'ablauf-gruppen', true);
+    /* Mit jeder Anzahl macht jede Gruppe beide Inhalte, und kein Trainer hat zwei Gruppen gleichzeitig. */
+    for (const n of [1, 2, 3, 4, 5]) { await g(n).click(); const q = await s.evaluate(() => gruppenPlan('t1')); assert.equal(q.gruppen.length, n); assert.equal(q.gruppen.reduce((a, x) => a + x.personen, 0), 19); for (const x of q.gruppen) assert.deepEqual(x.halb.map(h => h.inhalt).sort(), [0, 1]); for (const h of [0, 1]) assert.equal(new Set(q.gruppen.map(x => x.halb[h].trainer)).size, n); }
+    await s.getByText('Für 5 Gruppen fehlen 2 Trainer').waitFor(); await bild(s, 'ablauf-fuenf', true); await g(3).click(); await sichern(); assert.deepEqual(db.trainings[0].platz, { stab: 3, gruppenzahl: 3 });
+    const vi = s.locator('.zeitzeile').nth(5); await vi.getByRole('button', { name: 'Vielseitigkeit' }).click(); await vi.getByRole('button', { name: 'Übung wählen', exact: true }).last().click(); await s.getByRole('heading', { name: 'Übung wählen' }).waitFor();
+    await s.evaluate(() => { location.hash = 'platz/t1'; }); for (let i = 0; i < 4; i++) { const k = s.getByRole('button', { name: 'Nächster Teil' }); if (await s.getByText('Gruppe B:').count()) break; await k.click(); } await s.getByText('Gruppe B: Trainer 2, Rondo 1 gegen 1').waitFor(); await s.getByRole('heading', { name: 'Gleichzeitig: Rondo 1 gegen 1' }).waitFor(); await bild(s, 'ablauf-platz', true);
+    await s.evaluate(() => { location.hash = 'umbau/t1'; }); await s.getByRole('heading', { name: 'Vor dem Training aufbauen' }).waitFor(); await s.locator('.umbauliste button').filter({ hasText: 'Vielseitigkeit und Rondo' }).first().click(); await s.getByText('Gruppe C, 6 Kinder: Trainer 3, Vielseitigkeit').waitFor(); await bild(s, 'ablauf-umbau', true);
+    await s.evaluate(() => { location.hash = 'training/t1'; }); await s.getByRole('group', { name: 'Ablauf mit Gruppen' }).waitFor(); await bild(s, 'ablauf-training', true);
+    /* Das nächste Training des Teams beginnt gleich, ab der Trainingszeit gerechnet. */
+    await s.evaluate(() => { location.hash = ''; }); await s.getByRole('button', { name: /Donnerstag, 7. Januar/ }).click(); await s.getByRole('button', { name: 'Training planen' }).click(); await s.getByText('Ablauf: Kinder in Gruppen', { exact: true }).waitFor(); const neu = db.trainings.at(-1); assert.deepEqual([neu.beginn, neu.minuten, teile(neu.id).length], ['17:50:00', 100, 13]); assert.ok(!neu.platz);
+    /* Ohne Inhalt wechselt es sofort, und die Zeit stimmt wieder. */
+    await s.getByText('Ablauf: Kinder in Gruppen', { exact: true }).click(); await s.getByRole('button', { name: /^DFB/ }).click(); await s.getByText('Ablauf: DFB', { exact: true }).waitFor(); await sichern(); assert.deepEqual([neu.beginn, neu.minuten, teile(neu.id).map(x => [x.pos, x.block, x.minuten].join())], ['18:00:00', 90, ['1,p1,15', '2,sb,30', '3,zb,15', '4,sb,30']]);
+    for (const k of ['winterthurE', 'winterthurF', 'kinder', 'baden', 'jugend']) { await s.locator('#p-ablauf summary').click(); await s.locator(`#ablauf-${k}`).click(); await s.locator(`#ablauf-${k}[aria-pressed=true]`).waitFor({ state: 'attached' }); }
   });
   await lauf('Speichern ohne Verbindung holt nach', plan(), async (s, anfragen, db) => {
     await anmelden(s); await s.getByRole('link', { name: 'Ändern' }).click(); await s.getByText('Thema, Datum und Ziele').click();
