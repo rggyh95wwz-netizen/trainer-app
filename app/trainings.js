@@ -5,7 +5,7 @@ const BLOECKE = {
   p3: { bereich: 'Einstieg', name: 'Explosivität', minuten: 10, teil: 'p3' }, h1: { bereich: 'Hauptteil', name: 'Hauptteil 1', minuten: 15, teil: 'sf' },
   h2: { bereich: 'Hauptteil', name: 'Hauptteil 2', minuten: 15, teil: 'sf' }, sp: { bereich: 'Hauptteil', name: 'Spiel', minuten: 20, teil: 'spiel' },
   au: { bereich: 'Ausklang', name: 'Ausklang', minuten: 5, teil: 'aus' },
-  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' }, eb: { bereich: 'Einstieg', name: 'Ball und Bewegung', minuten: 10, teil: 'ein' },
+  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' }, eb: { bereich: 'Einstieg', name: 'Aufwärmen mit Spass', minuten: 10, teil: 'ein' },
   vi: { bereich: 'Hauptteil', name: 'Vielseitigkeit', minuten: 15, teil: 'ein', fokus: 'AT' }, sl: { bereich: 'Hauptteil', name: 'Spielen lernen', minuten: 15, teil: 'sf' }, sb: { bereich: 'Hauptteil', name: 'Spielblock', minuten: 30, teil: 'sf' }, zb: { bereich: 'Hauptteil', name: 'Technik und Schnelligkeit', minuten: 15, teil: 'ue' },
   we: { bereich: 'Einstieg', name: 'Wechsel', minuten: 2 }, go: { bereich: 'Hauptteil', name: 'Goalietraining', minuten: 0 } };
 const zwei = n => String(n).padStart(2, '0');
