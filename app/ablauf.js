@@ -4,7 +4,7 @@
    Ein Teil mit 0 Minuten läuft gleichzeitig mit dem Teil davor. */
 const ABLAEUFE = {
   gruppen: { name: 'FCF Kinderfussball Pool', text: 'Mit 1 bis 5 Gruppen, einer Übung pro Trainer und Goalietraining. Beginnt 15 Minuten früher mit freiwilligem Spiel.', kinder: true, vor: 15,
-    teile: [['fv', 15], ['fs', 5], ['eb', 10], ['go', 0, 'Goalies Gruppe 1'], ['sp', 15], ['tr', 5], ['sl', 15], ['go', 0, 'Goalies Gruppe 2'], ['sl', 15], ['sp', 20], ['au', 5]] },
+    teile: [['fv', 20], ['eb', 10], ['go', 0, 'Goalies Gruppe 1'], ['sp', 15], ['tr', 5], ['sl', 15], ['go', 0, 'Goalies Gruppe 2'], ['sl', 15], ['sp', 20], ['au', 5]] },
   winterthurE: { name: 'Winterthur E', text: 'Spielen und Lernen wechseln sich ab.', kinder: true, teile: [['fs', 10], ['ei', 10], ['sl', 15], ['sp', 15], ['vi', 15], ['sp', 15], ['au', 10]] },
   winterthurF: { name: 'Winterthur F', text: 'Wie E, mit kürzeren Teilen und einem Spiel mehr.', kinder: true, teile: [['fs', 10], ['ei', 10], ['sp', 10], ['sl', 15], ['sp', 10], ['vi', 15], ['sp', 10], ['au', 10]] },
   kinder: { name: 'SFV Kinderfussball', text: 'Ablauf aus Kickstart, mit dem Match am Schluss.', kinder: true, teile: [['ei', 15], ['sp', 15], ['sl', 15], ['vi', 15], ['sp', 20], ['au', 10]] },
@@ -12,36 +12,30 @@ const ABLAEUFE = {
   jugend: { name: 'SFV Jugend', text: 'Mit Big 4 und Explosivität, der bisherige Ablauf.', teile: [['p1', 12], ['p2', 8], ['p3', 10], ['h1', 15], ['h2', 15], ['sp', 20], ['au', 5]] },
   dfb: { name: 'DFB', text: 'F- bis A-Jugend. 60 von 90 Minuten sind kleine Spiele.', teile: [['p1', 15], ['sb', 30], ['zb', 15], ['sb', 30]] } };
 const START = { box: ['Battlebox', 'Battlebox, Kinder kommen dazu'], skills: ['Ballhandling/Skills', 'Ballhandling/Skills, Kinder kommen dazu'] };
-const TEXTFEST = { fv: START.box[1], fs: 'Alle sind da', tr: 'Wer fertig ist: Ballhandling/Skills' };
-const vonSelbst = new Set([...Object.values(TEXTFEST), START.skills[1], 'Freiwillig, Kinder kommen dazu', 'Wechsel in die Gruppen', 'Gruppen tauschen', 'Zusammenkommen', ...Object.values(ABLAEUFE).flatMap(a => a.teile.map(x => x[2]))].filter(Boolean));
-const ablaufVon = id => { const folge = schritte(id).map(s => s[0].block).join(); return Object.keys(ABLAEUFE).find(k => ABLAEUFE[k].teile.filter(x => x[1]).map(x => x[0]).join() === folge) || null; };
+const TEXTFEST = { fv: START.box[1], tr: 'Wer fertig ist: Ballhandling/Skills' };
+const vonSelbst = new Set([...Object.values(TEXTFEST), 'Alle sind da', START.skills[1], 'Freiwillig, Kinder kommen dazu', 'Wechsel in die Gruppen', 'Gruppen tauschen', 'Zusammenkommen', ...Object.values(ABLAEUFE).flatMap(a => a.teile.map(x => x[2]))].filter(Boolean));
+const ablaufVon = id => { const folge = schritte(id).map(s => s[0].block).join().replace(/^fv,fs,/, 'fv,'); return Object.keys(ABLAEUFE).find(k => ABLAEUFE[k].teile.filter(x => x[1]).map(x => x[0]).join() === folge) || null; };
 const vorVon = id => ABLAEUFE[ablaufVon(id)]?.vor || 0;
 const spaeter = (beginn, um) => { if (!beginn || !um) return beginn; const m = +beginn.slice(0, 2) * 60 + +beginn.slice(3, 5) + um; return m < 0 || m >= 1440 ? beginn : `${uhr(m)}:00`; };
 const kinderTeam = team_id => { const n = +(bib.roh.teams.find(x => x.id === team_id)?.name.match(/\d+/)?.[0] ?? 99); return n >= 5 && n <= 11; };
 /* Ein neues Training übernimmt den Ablauf vom letzten Training desselben Teams. */
 const ablaufFuerTeam = team_id => { const t = bib.roh.trainings.filter(x => !x.vorlage && meins(x) && x.team_id === team_id && ablaufVon(x.id)).sort((a, b) => b.datum.localeCompare(a.datum))[0]; return t ? ablaufVon(t.id) : 'jugend'; };
-/* Skills sind Übungen der Gruppe «Ballhandling/Skills». Vorgeschlagen werden die, die am längsten nicht dran waren, möglichst aus verschiedenen Gruppen (Finten, Jonglieren, Ballkontrolle). */
-const istSkill = u => !!u && /^Ballhandling\/Skills/.test(u.gruppe || ''), SKILLS = 3;
-function skillVorschlag(ohne = new Set()) {
-  const datum = new Map(bib.roh.trainings.filter(t => !t.vorlage && meins(t)).map(t => [t.id, t.datum])), zuletzt = new Map();
-  for (const x of bib.roh.teile) { const d = datum.get(x.training_id); if (d && x.uebung_id && d > (zuletzt.get(x.uebung_id) || '')) zuletzt.set(x.uebung_id, d); }
-  const liste = bib.uebungen.filter(u => istSkill(u) && !ohne.has(u.id)).sort((a, b) => (zuletzt.get(a.id) || '').localeCompare(zuletzt.get(b.id) || '') || a.id.localeCompare(b.id, 'de', { numeric: true })), gruppen = new Set(), erste = liste.filter(u => !gruppen.has(u.gruppe) && gruppen.add(u.gruppe));
-  return [...new Set([...erste.slice(0, SKILLS), ...liste])].slice(0, SKILLS).map(u => u.id);
+/* Skills sind Übungen der Gruppe «Ballhandling/Skills». Im Training stehen keine fest: Beim Start mit Skills und in der Trinkpause schlägt die App auf dem Platz jede Minute einen anderen vor. */
+const istSkill = u => !!u && /^Ballhandling\/Skills/.test(u.gruppe || ''), SKILLZEIT = 60;
+const mitSkills = x => x.minuten > 0 && (x.block === 'tr' || x.block === 'fv' && x.titel === START.skills[1]) && bib.uebungen.some(istSkill);
+/* Die Reihenfolge ist zufällig, aber für ein Training immer gleich. So sehen alle Geräte dasselbe. Die Gruppen (Finten, Jonglieren, Ballkontrolle) wechseln sich ab. */
+function skillFolge(id) {
+  const los = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); return (h ^ h >>> 13) >>> 0; };
+  const gruppen = new Map(); for (const u of bib.uebungen.filter(istSkill).sort((a, b) => los(id + a.id) - los(id + b.id) || a.id.localeCompare(b.id))) gruppen.set(u.gruppe, [...gruppen.get(u.gruppe) || [], u]);
+  const folge = [], reihen = [...gruppen.values()]; for (let i = 0; reihen.some(r => r[i]); i++) folge.push(...reihen.map(r => r[i]).filter(Boolean)); return folge;
 }
-/* Die Skills eines Teils gegen die nächsten tauschen, oder mit «nur weg» entfernen. */
-async function skillsSetzen(id, block, weg) {
-  const s = schritte(id).find(s => s[0].block === block); if (!s) return '';
-  const alt = s.slice(1).filter(x => istSkill(uebungVon(x))), ids = weg ? [] : skillVorschlag(new Set(teileVon(id).map(x => x.uebung_id))), neu = ids.map((uebung_id, i) => leererTeil(id, s[0].pos + 1 + i, block, { uebung_id, minuten: 0 }));
-  if (!weg && !neu.length) return alt.length ? 'Es gibt keine weiteren Skills in der Sammlung.' : 'In der Sammlung sind noch keine Übungen «Ballhandling/Skills».';
-  if (neu.length) { const { error } = await db.from('training_teile').insert(neu); if (error) return fehlertext(error); }
-  if (alt.length) { alt.forEach(x => offen.delete(`training_teile/${x.id}`)); const { error } = await db.from('training_teile').delete().in('id', alt.map(x => x.id)); if (error) { if (neu.length) await db.from('training_teile').delete().in('id', neu.map(x => x.id)); return fehlertext(error); } }
-  const rest = teileVon(id).filter(x => !alt.includes(x)), ab = rest.indexOf(s[0]) + 1, folge = [...rest.slice(0, ab), ...neu, ...rest.slice(ab)];
-  bib.roh.teile = [...bib.roh.teile.filter(x => !alt.includes(x)), ...neu]; folge.forEach((x, i) => { if (x.pos !== i + 1) aendere('training_teile', x, { pos: i + 1 }); });
-  merken(); return '';
-}
+/* Die Trinkpause macht dort weiter, wo der Start aufgehört hat. */
+const skillBeginn = (id, x) => teileVon(id).filter(y => y.pos < x.pos && mitSkills(y)).reduce((s, y) => s + y.minuten, 0);
+/* Freiwillig sind die 15 Minuten vor der Trainingszeit. Der Rest vom ersten Teil gehört schon zum Training. */
+const FREIWILLIG = 15, freiAnteil = (e, minuten) => { e.style.setProperty('--frei', `${Math.min(100, Math.round(FREIWILLIG / minuten * 100))}%`); return e; };
 /* Die leeren Teile eines Ablaufs, in Schritten: Teile mit 0 Minuten gehören zum Teil davor. */
 function ablaufTeile(id, key) {
-  const g = []; for (const [block, minuten, titel] of ABLAEUFE[key].teile) { const x = leererTeil(id, 0, block, { minuten, titel: titel || TEXTFEST[block] || '' }); if (minuten) g.push([x]); else g.at(-1).push(x); if (block === 'tr') g.at(-1).push(...skillVorschlag().map(uebung_id => leererTeil(id, 0, 'tr', { uebung_id, minuten: 0 }))); } return g;
+  const g = []; for (const [block, minuten, titel] of ABLAEUFE[key].teile) { const x = leererTeil(id, 0, block, { minuten, titel: titel || TEXTFEST[block] || '' }); if (minuten) g.push([x]); else g.at(-1).push(x); } return g;
 }
 
 const MINKINDER = 6, MAXGRUPPEN = 5, FELDMAX = 12;
@@ -77,11 +71,13 @@ function gruppenSchritt(id, i) {
   const go = goalieZeiten(id, G).find(q => q.von <= i && i < q.bis); if (go) { liste.push([teilTitel(go.x) || 'Goalies', 'beim Goalietrainer']); if (go.von === i && hatInhalt(go.x)) teile.push({ x: go.x, kopf: nennen(go.x) }); }
   return { titel, liste, teile };
 }
-/* Es gibt nur Übung 1 und 2. Leere weitere Teile aus einer früheren Version entfernen. */
+/* Trainings aus einer früheren Version angleichen: Das freie Spiel ist ein Teil statt zwei, Skills stehen nicht mehr fest im Training, und es gibt nur Übung 1 und 2. */
+const altesFreiesSpiel = id => { const g = schritte(id); return g[0]?.[0].block === 'fv' && g[1]?.[0].block === 'fs' && !hatInhalt(g[1][0]) && g[1].length === 1 ? g : null; };
 async function uebungenAngleichen(id) {
-  const G = gruppenPlan(id), leer = G ? G.lernen.flatMap(i => schritte(id)[i].slice(1)).filter(x => x.block === 'sl' && !hatInhalt(x)) : []; if (!leer.length) return '';
-  leer.forEach(x => offen.delete(`training_teile/${x.id}`)); const { error } = await db.from('training_teile').delete().in('id', leer.map(x => x.id)); if (error) return fehlertext(error);
-  bib.roh.teile = bib.roh.teile.filter(x => !leer.includes(x)); merken(); return '';
+  const G = gruppenPlan(id), alt = altesFreiesSpiel(id), fv = alt?.[0][0], minuten = alt ? fv.minuten + alt[1][0].minuten : 0;
+  const weg = [...(G ? G.lernen.flatMap(i => schritte(id)[i].slice(1)).filter(x => x.block === 'sl' && !hatInhalt(x)) : []), ...(alt ? [alt[1][0], ...teileVon(id).filter(x => !x.minuten && ['fv', 'tr'].includes(x.block) && istSkill(uebungVon(x)) && !x.notiz && !x.material)] : [])]; if (!weg.length) return '';
+  weg.forEach(x => offen.delete(`training_teile/${x.id}`)); const { error } = await db.from('training_teile').delete().in('id', weg.map(x => x.id)); if (error) return fehlertext(error);
+  bib.roh.teile = bib.roh.teile.filter(x => !weg.includes(x)); if (alt) aendere('training_teile', fv, { minuten }); teileVon(id).forEach((x, i) => { if (x.pos !== i + 1) aendere('training_teile', x, { pos: i + 1 }); }); merken(); return '';
 }
 
 /* Das Bild mit den Gruppen nebeneinander und den Goalies als Balken daneben. */
@@ -89,13 +85,14 @@ function gruppenBild(id) {
   const G = gruppenPlan(id); if (!G) return null;
   const t = trainingVon(id), g = schritte(id), b = beginnMinuten(t), z = zeiten(g.map(s => ({ minuten: dauer(s) / 60 }))), lang = i => dauer(g[i]) / 60, go = goalieZeiten(id, G);
   const kasten = (kopf, min, klasse, ...text) => { const e = el('div', { class: `gteil ${klasse}` }, el('strong', {}, `${min}′ `, kopf), ...text.filter(Boolean).map(s => el('span', {}, s))); e.style.minHeight = `${Math.max(40, min * 4)}px`; return e; };
-  const klasse = x => ({ fv: 'frei', tr: 'ei', eb: 'ei', ei: 'ei' })[x.block] || (['vi', 'sl', 'sp', 'fs'].includes(x.block) ? x.block : bereichKlasse(x)), name = q => G.n > 1 ? `Gruppe ${q.name}, ${q.personen} Kinder` : `Alle ${q.personen} Kinder`;
+  const klasse = x => ({ tr: 'ei', eb: 'ei', ei: 'ei' })[x.block] || (['vi', 'sl', 'sp', 'fs'].includes(x.block) ? x.block : bereichKlasse(x)), name = q => G.n > 1 ? `Gruppe ${q.name}, ${q.personen} Kinder` : `Alle ${q.personen} Kinder`;
   const bild = el('div', { class: 'gbild', tabindex: '0', role: 'group', 'aria-label': 'Ablauf mit Gruppen' }, ...g.map(([x], i) => {
     const runde = G.lernen.indexOf(i), kopf = blockName(x), titel = teilTitel(x);
     const inhalt = i === G.spiel ? G.gruppen.map(q => kasten(kopf, lang(i), 'sp', name(q), `Trainer ${q.trainer[0]}`, titel || 'Noch offen'))
       : runde >= 0 ? G.gruppen.map(q => { const nr = uebungNr(G, q, runde), y = G.uebungen[nr - 1]; return kasten(kopf, lang(i), 'sl', name(q), `Trainer ${q.trainer[runde + 1]}, Übung ${nr}`, teilTitel(y) || 'Noch offen'); })
         : i === G.schluss ? G.felder.map((f, n) => { const e = kasten(`${kopf} ${gegen(f.p)}`, lang(i), 'sp', `${G.felder.length > 1 ? `Feld ${n + 1}, ` : ''}${f.p} Kinder mit Goalies`, trainerText(f.trainer), titel || 'Noch offen'); e.style.flexGrow = Math.max(f.p, 7); return e; })
-          : [kasten(kopf, lang(i), klasse(x), titel || 'Noch offen')];
+          : x.block === 'fv' ? [freiAnteil(kasten(kopf, lang(i), 'frei', titel || 'Noch offen', mitSkills(x) ? 'Jede Minute ein anderer Skill' : '', lang(i) > FREIWILLIG ? `Freiwillig bis ${b === null ? `${FREIWILLIG}′` : uhr(b + FREIWILLIG)}, dann sind alle da` : ''), lang(i))]
+            : [kasten(kopf, lang(i), klasse(x), titel || 'Noch offen', mitSkills(x) ? 'Jede Minute ein anderer Skill' : '')];
     const zeile = el('div', { class: 'gzeile' }, el('span', { class: 'von' }, b === null ? `${z[i].von}′` : uhr(b + z[i].von)), el('div', { class: 'gspalten' }, ...inhalt));
     zeile.style.gridRow = i + 1; if (!go.some(q => q.von <= i && i < q.bis)) zeile.style.gridColumn = '1 / -1'; return zeile;
   }), ...go.map(q => { const e = el('div', { class: 'goalies' }, el('span', {}, teilTitel(q.x) || 'Goalies')); e.style.gridRow = `${q.von + 1} / ${q.bis + 1}`; return e; }));
@@ -104,16 +101,16 @@ function gruppenBild(id) {
 /* Anzahl Trainer und Gruppen wählen. «neu» zeichnet die Seite neu und setzt den Fokus wieder. */
 function gruppenWahl(id, neu) {
   const G = gruppenPlan(id), t = trainingVon(id); if (!G) return null;
-  const fehler = el('p', { role: 'status', class: 'meldung' }), setze = async (felder, fokus) => { aendere('trainings', t, { platz: { ...t.platz, ...felder } }); const f = await uebungenAngleichen(id); if (f) fehler.textContent = f; else neu(fokus); };
+  const goalie = t.platz?.goalie !== false, fehler = el('p', { role: 'status', class: 'meldung' }), setze = async (felder, fokus) => { aendere('trainings', t, { platz: { ...t.platz, ...felder } }); const f = await uebungenAngleichen(id); if (f) fehler.textContent = f; else neu(fokus); };
   const stab = d => el('button', { type: 'button', class: 'viereck', id: `g-stab${d}`, 'aria-label': d < 0 ? 'Ein Trainer weniger' : 'Ein Trainer mehr', disabled: G.stab + d < 1 || G.stab + d > 8, onclick: () => setze({ stab: G.stab + d, gruppenzahl: null }, `#g-stab${d}`) }, icon(d < 0 ? 'minus' : 'plus'));
   const hinweis = G.n > G.stab ? `Für ${G.n} Gruppen ${G.n - G.stab === 1 ? 'fehlt ein' : `fehlen ${G.n - G.stab}`} Trainer. Vorschlag: ${G.vorschlag}.` : G.personen / G.n < 4 ? `Weniger als 4 Kinder in einer Gruppe. Vorschlag: ${G.vorschlag}.` : G.n === G.vorschlag ? `Vorschlag für ${G.personen} Kinder: höchstens eine Gruppe pro Trainer, mindestens ${MINKINDER} Kinder pro Gruppe.` : `Selber gewählt. Vorschlag: ${G.vorschlag}.`;
-  /* Start und Trinkpause: Battlebox oder Ballhandling/Skills, dazu neue Skills vorschlagen. */
-  const fv = teileVon(id).find(x => x.block === 'fv' && x.minuten), skills = bib.uebungen.some(istSkill), tun = async (was, fokus) => { const f = await was(); if (f) fehler.textContent = f; else neu(fokus); };
-  const start = !fv ? null : el('div', {}, el('span', { class: 'beschriftung' }, 'Start, freiwillig'), el('div', { class: 'paar', role: 'group', 'aria-label': 'Start' }, ...Object.entries(START).map(([k, [name, titel]]) => el('button', { type: 'button', class: 'wahl', id: `g-start-${k}`, 'aria-pressed': String(fv.titel === titel), onclick: () => tun(async () => { const f = k === 'skills' && !skills ? '' : await skillsSetzen(id, 'fv', k !== 'skills'); if (!f) aendere('training_teile', fv, { titel }); return f; }, `#g-start-${k}`) }, ...name.split('/').flatMap((t, i) => i ? ['/', el('wbr'), t] : [t])))));
-  const andere = skills ? el('button', { type: 'button', class: 'zweit', id: 'g-skills', onclick: () => tun(() => skillsSetzen(id, 'tr'), '#g-skills') }, 'Andere Skills für die Trinkpause') : null;
-  return el('div', { class: 'stapel' }, start, el('div', { class: 'zeile' }, el('span', { class: 'beschriftung' }, 'Trainer, ohne Goalietrainer'), el('div', { class: 'reihe' }, stab(-1), el('strong', { class: 'stab' }, String(G.stab)), stab(1))),
+  /* Start: Battlebox oder Ballhandling/Skills. */
+  const fv = teileVon(id).find(x => x.block === 'fv' && x.minuten);
+  const start = !fv ? null : el('div', {}, el('span', { class: 'beschriftung' }, 'Start, freiwillig'), el('div', { class: 'paar', role: 'group', 'aria-label': 'Start' }, ...Object.entries(START).map(([k, [name, titel]]) => el('button', { type: 'button', class: 'wahl', id: `g-start-${k}`, 'aria-pressed': String(fv.titel === titel), onclick: () => { aendere('training_teile', fv, { titel }); neu(`#g-start-${k}`); } }, ...name.split('/').flatMap((t, i) => i ? ['/', el('wbr'), t] : [t])))));
+  return el('div', { class: 'stapel' }, start, el('div', { class: 'zeile' }, el('span', { class: 'beschriftung' }, goalie ? 'Trainer, ohne Goalietrainer' : 'Trainer'), el('div', { class: 'reihe' }, stab(-1), el('strong', { class: 'stab' }, String(G.stab)), stab(1))),
+    el('div', {}, el('span', { class: 'beschriftung' }, 'Goalietrainer'), el('div', { class: 'paar', role: 'group', 'aria-label': 'Goalietrainer' }, ...[[true, 'Ist da'], [false, 'Nicht da']].map(([ja, text]) => el('button', { type: 'button', class: 'wahl', id: `g-goalie-${ja ? 'ja' : 'nein'}`, 'aria-pressed': String(ja === goalie), onclick: () => setze({ goalie: ja }, `#g-goalie-${ja ? 'ja' : 'nein'}`) }, text))), goalie ? null : el('p', { class: 'leise' }, 'Kein Goalietraining. Die Goalies machen in den Gruppen mit.')),
     el('div', {}, el('span', { class: 'beschriftung' }, 'Gruppen'), el('div', { class: 'fuenfe', role: 'group', 'aria-label': 'Gruppen' }, ...[1, 2, 3, 4, 5].map(n => el('button', { type: 'button', class: 'wahl', id: `g-${n}`, 'aria-pressed': String(n === G.n), onclick: () => setze({ gruppenzahl: n }, `#g-${n}`) }, String(n))))),
-    el('p', { class: 'leise', role: 'status' }, hinweis), andere, fehler);
+    el('p', { class: 'leise', role: 'status' }, hinweis), fehler);
 }
 
 /* Ablauf wechseln. Geplante Übungen wandern in den passenden Teil. Was keinen Platz hat, steht in «verloren». */
@@ -126,7 +123,7 @@ function ablaufPlan(id, key) {
   for (const s of [...neu].reverse()) { const a = [...alt].reverse().find(a => frei.has(a) && passend(a, s[0].block)); if (a) { frei.delete(a); nimmt.set(s, a); } }
   /* Dann das Ähnlichste: zuerst überall die erste Wahl, danach die zweite. */
   for (let wahl = 0; wahl < 5; wahl++) for (const s of neu) { const block = !nimmt.has(s) && AUCH[s[0].block]?.[wahl], a = block && alt.find(a => frei.has(a) && passend(a, block)); if (a) { frei.delete(a); nimmt.set(s, a); } }
-  return { neu, nimmt, verloren: [...frei].flat().filter(x => x.uebung_id || x.titel || x.notiz), behalten: new Set([...nimmt.values()].flat()) };
+  return { neu, nimmt, verloren: [...[...frei].flat().filter(x => x.uebung_id || x.titel || x.notiz), ...teileVon(id).filter(x => !teileSichtbar(id).includes(x) && hatInhalt(x))], behalten: new Set([...nimmt.values()].flat()) };
 }
 async function ablaufWechseln(id, key) {
   const t = trainingVon(id), vorher = vorVon(id), { neu, nimmt, behalten } = ablaufPlan(id, key), dazu = [], liste = [], alte = teileVon(id).filter(x => !behalten.has(x));
@@ -146,7 +143,7 @@ async function ablaufWechseln(id, key) {
 /* Auswahl beim Planen: alle Abläufe mit Zeitbalken, dazu die Gruppen. */
 function ablaufFeld(id, neu) {
   const t = trainingVon(id), jetzt = ablaufVon(id), b = bauFuer(id), kinder = kinderTeam(t.team_id), status = el('p', { role: 'status', class: 'meldung' }), frage = el('div');
-  const balken = key => el('span', { class: 'ablauf klein', 'aria-hidden': 'true' }, ...ABLAEUFE[key].teile.filter(x => x[1]).map(([block, min]) => { const e = el('span', { class: bereichKlasse({ block }) + (block === 'fv' ? ' frei' : '') }, min < 5 ? '' : String(min)); e.style.flexGrow = min; return e; }));
+  const balken = key => el('span', { class: 'ablauf klein', 'aria-hidden': 'true' }, ...ABLAEUFE[key].teile.filter(x => x[1]).map(([block, min]) => { const e = el('span', { class: bereichKlasse({ block }) + (block === 'fv' ? ' frei' : '') }, min < 5 ? '' : String(min)); e.style.flexGrow = min; return block === 'fv' ? freiAnteil(e, min) : e; }));
   const tun = async key => { frage.replaceChildren(); wahl.querySelectorAll('button').forEach(k => { k.disabled = true; }); const fehler = await ablaufWechseln(id, key); if (fehler) { wahl.querySelectorAll('button').forEach(k => { k.disabled = false; }); status.textContent = fehler; return; }
     b.an = null; b.alt = []; b.neu = new Set(); b.ablaufOffen = false; b.text = `Neuer Ablauf: ${ABLAEUFE[key].name}.`; neu('#p-ablauf summary'); };
   const waehle = key => {

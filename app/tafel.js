@@ -77,7 +77,7 @@ function tafelBild(A, text) {
 const anzahlFuer = t => t.anzahl || bib.roh.trainings.filter(x => !x.vorlage && meins(x) && x.anzahl).sort((a, b) => b.datum.localeCompare(a.datum))[0]?.anzahl || 14;
 let tafelLokal = null;   // Anzahl ohne Netz oder in fremden Vorlagen: { id, p }
 function tafel(id, teilId) {
-  const t = trainingVon(id), teile = t ? teileVon(id) : [];
+  const t = trainingVon(id), teile = t ? teileSichtbar(id) : [];
   if (!teile.length) return zeige(kopf('Aufstellen', '#', 'Trainings'), el('p', {}, 'Dieses Training hat noch keine Teile.'));
   const i = Math.max(0, teile.findIndex(x => x.id === teilId)), x = teile[i], u = uebungImTeil(x), aendern = darfAendern() && meins(t);
   const p = !aendern && tafelLokal?.id === id ? tafelLokal.p : anzahlFuer(t), angabe = tafelAngabe(u), A = aufteilen(angabe, p), text = felderText(A, u?.feld);
