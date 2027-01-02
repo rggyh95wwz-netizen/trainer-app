@@ -13,12 +13,13 @@ function el(name, attribute = {}, ...kinder) {
 }
 /* Zeichen aus einfachen Strichen. Gezeichnet, nicht als Text, damit sie überall gleich aussehen. */
 const ZEICHEN = { links: 'M15 5l-7 7 7 7', rechts: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18', hoch: 'M12 19V5M6 11l6-6 6 6', runter: 'M12 5v14M6 13l6 6 6-6', plus: 'M12 5v14M5 12h14', spielen: 'M8 5l11 7-11 7z', minus: 'M5 12h14', haken: 'M5 12l5 5 9-10',
-  pause: 'M9 6v12M15 6v12', kalender: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', feld: 'M3 5h18v14H3zM12 5v14M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', mehr: 'M5 7h14M5 12h14M5 17h14', sonne: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', zurueck: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2' };
+  pause: 'M9 6v12M15 6v12', laden: 'M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7', kalender: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', feld: 'M3 5h18v14H3zM12 5v14M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', mehr: 'M5 7h14M5 12h14M5 17h14', sonne: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', zurueck: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2' };
 function icon(name) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ZEICHEN[name]); s.append(p); return s;
 }
 const themaKnopf = () => el('button', { type: 'button', class: 'rund', 'aria-label': 'Hell oder dunkel', onclick: themaWechseln }, icon('sonne'));
+const ladeKnopf = () => el('button', { type: 'button', class: 'rund', 'aria-label': 'Daten neu laden', onclick: () => neuLaden() }, icon('laden'));
 const zeige = (...teile) => $('#ansicht').replaceChildren(...teile.filter(t => t != null));
 const meldung = text => el('p', { class: 'meldung', role: 'alert' }, text);
 
@@ -97,20 +98,47 @@ async function start(sitzung) {
     if (!ich || !ich.aktiv) { bib = null; band(); fuss(false); $('#leiste').hidden = true; await vergessen(); return zeige(el('h1', {}, 'Kein Zugang'), el('p', {}, 'Diese Adresse ist nicht eingeladen oder wurde gesperrt.'), el('button', { type: 'button', onclick: abmelden }, 'Abmelden')); }
     const roh = await datenHolen({ ...ich, id: sitzung.user.id });
     if (nr !== lauf || offen.size || laeuft) return;
-    const erst = !bib || bib.ohneNetz; geladen = Date.now();
+    const erst = !bib || bib.ohneNetz, neu = erst || Date.now() - geladen > 6e5 || JSON.stringify(bib.roh) !== JSON.stringify(roh), y = scrollY; geladen = Date.now();
+    if (!neu) return merken();   // nichts geändert: Seite stehen lassen
     datenSetzen(roh); merken();
     if (anfrageOffen()) return freigabeZeigen();
-    if (erst || !/^#(planen|erfassen|tafel|umbau|mehr|einpacken|rueckblick)/.test(location.hash)) seite();
+    if (erst || !/^#(planen|erfassen|tafel|umbau|mehr|einpacken|rueckblick)/.test(location.hash)) { seite(); if (!erst) scrollTo(0, y); }
   } catch (e) {
     if (nr !== lauf || await ausSpeicher()) return;
     zeige(el('h1', {}, 'Trainer-App'), meldung(fehlertext(e)), el('button', { type: 'button', onclick: () => start(sitzung) }, 'Nochmals versuchen'));
   }
 }
 /* Zurück in der App oder wieder am Netz: neu laden, was anderswo geändert wurde. Nicht mitten im Bearbeiten. */
-function auffrischen(sofort) {
+function auffrischen(sofort, ab = 5e3) {
   if (!sitzungJetzt || offen.size || laeuft || document.visibilityState !== 'visible' || /^#(planen|erfassen|tafel|umbau)/.test(location.hash) && !bib?.ohneNetz) return;
-  if (sofort || bib?.ohneNetz || Date.now() - geladen > 6e5) start(sitzungJetzt);
+  if (sofort || bib?.ohneNetz || Date.now() - geladen > ab) start(sitzungJetzt);
 }
+/* Von Hand nachladen: Knopf oben oder nach unten ziehen. Nicht mitten im Bearbeiten und nicht auf dem Platz. */
+const darfLaden = () => !!bib && !/^#(planen|erfassen|tafel|umbau|platz|rueckblick)/.test(location.hash);
+let holt = false, hinweisUhr;
+function ladeHinweis(text, dauer) {
+  const p = $('#laden'); clearTimeout(hinweisUhr); p.hidden = !text; p.textContent = text;
+  if (dauer) hinweisUhr = setTimeout(() => { p.hidden = true; }, dauer);
+}
+async function neuLaden() {
+  if (holt || !sitzungJetzt) return;
+  holt = true; ladeHinweis('Wird geladen …');
+  const vorher = geladen; let gut = false;
+  try {
+    if (!offen.size || await speichereAlles()) { await start(sitzungJetzt); gut = geladen !== vorher; }
+    versionSuchen();
+  } finally { holt = false; ladeHinweis(gut ? 'Alles aktuell' : 'Keine Verbindung. Bitte prüfe das Internet.', gut ? 1500 : 4000); }
+}
+const ZIEHEN = 80; let zug = null;
+addEventListener('touchstart', e => { zug = e.touches.length === 1 && scrollY <= 0 && darfLaden() && !holt && !e.target.closest('dialog, input, textarea, select') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, weit: 0 } : null; }, { passive: true });
+addEventListener('touchmove', e => {
+  if (!zug) return;
+  const x = e.touches[0].clientX - zug.x, y = e.touches[0].clientY - zug.y;
+  if (e.touches.length > 1 || !zug.weit && Math.abs(x) > Math.abs(y) || scrollY > 0) { zug = null; return ladeHinweis(''); }
+  zug.weit = y; ladeHinweis(y < 24 ? '' : y < ZIEHEN ? 'Weiter ziehen' : 'Loslassen zum Laden');
+}, { passive: true });
+addEventListener('touchend', () => { const weit = zug?.weit || 0; zug = null; if (weit >= ZIEHEN) neuLaden(); else if (weit) ladeHinweis(''); });
+addEventListener('touchcancel', () => { if (zug?.weit) ladeHinweis(''); zug = null; });
 document.addEventListener('visibilitychange', () => auffrischen());
 addEventListener('online', () => auffrischen(true));
 function band() {
@@ -118,9 +146,9 @@ function band() {
   b.hidden = !s; if (s) b.textContent = `Ohne Netz. Stand vom ${new Date(s).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr.`;
 }
 
-/* Kopf jeder Seite: Zurück, Titel, Hell oder dunkel. */
+/* Kopf jeder Seite: Zurück, Titel, Daten neu laden, Hell oder dunkel. */
 const kopf = (titel, zurueck, wohin) => el('header', { class: zurueck ? 'kopf unter' : 'kopf' },
-  zurueck ? el('a', { class: 'zurueck', href: zurueck }, icon('links'), wohin) : null, el('h1', { tabindex: '-1' }, titel), themaKnopf());
+  zurueck ? el('a', { class: 'zurueck', href: zurueck }, icon('links'), wohin) : null, el('h1', { tabindex: '-1' }, titel), darfLaden() ? ladeKnopf() : null, themaKnopf());
 /* Die drei Bereiche unten. Auf Unterseiten steht oben «Zurück», dort braucht es sie nicht. */
 function leiste(ort) {
   const hier = { '': 'Trainings', alle: 'Trainings', uebungen: 'Übungen', mehr: 'Mehr' }[ort], n = $('#leiste');
@@ -144,7 +172,7 @@ function seite() {
 }
 let ortJetzt = location.hash;
 addEventListener('scroll', () => { if (bib && ortJetzt === location.hash) plaetze.set(ortJetzt, scrollY); }, { passive: true });
-addEventListener('hashchange', () => { seite(); ortJetzt = location.hash; });
+addEventListener('hashchange', () => { seite(); ortJetzt = location.hash; auffrischen(false, 6e4); });
 history.scrollRestoration = 'manual';
 
 let zuletzt;
