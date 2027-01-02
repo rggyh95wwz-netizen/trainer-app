@@ -1,6 +1,6 @@
 'use strict';
 /* Abläufe: aus welchen Teilen ein Training besteht. Welcher Ablauf gilt, erkennt die App an den Teilen, er wird nicht eigens gespeichert.
-   «FCF Kinderfussball Pool»: Spiel in Gruppen, Trinkpause, zwei Runden Spielen lernen, Schlussspiel. Beim Lernen hat jeder Trainer eine Übung, die Gruppen wechseln.
+   «FCF Kinderfussball Pool»: Spiel in Gruppen, Trinkpause, zwei Runden Spielen lernen, Schlussspiel. Beim Lernen tauschen je zwei Gruppen das Feld, eine übrige bleibt bei ihrem Trainer.
    Ein Teil mit 0 Minuten läuft gleichzeitig mit dem Teil davor. */
 const ABLAEUFE = {
   gruppen: { name: 'FCF Kinderfussball Pool', text: 'Mit 1 bis 5 Gruppen, einer Übung pro Trainer und Goalietraining. Beginnt 15 Minuten früher mit freiwilligem Spiel.', kinder: true, vor: 15,
@@ -48,15 +48,17 @@ const MINKINDER = 6, MAXGRUPPEN = 5, FELDMAX = 12;
 /* Schlussspiel: höchstens 6 gegen 6. Der Rest spielt auf dem nächsten Feld, dort sind es mindestens 4. */
 const schlussFelder = k => { const f = []; while (k > FELDMAX) { f.push(FELDMAX); k -= FELDMAX; } if (f.length && k < 4) { f[f.length - 1] -= 4 - k; k = 4; } f.push(k); return f; };
 /* Wer wann wo ist, oder null, wenn das Training keinen Ablauf in Gruppen hat. Zahlen sind Nummern in schritte(id).
-   Die Gruppe geht nach jedem Teil zum nächsten Trainer. Übung 1 gehört zu Trainer 1. Mit nur einer Gruppe kommen beide Übungen nacheinander. */
+   Je zwei Gruppen tauschen nach der ersten Lernrunde: Die Kinder wechseln das Feld, der Trainer macht seine Übung zweimal. Übung 1 gehört zu Trainer 1.
+   Ist die Zahl ungerade, bleibt die letzte Gruppe bei ihrem Trainer. Er macht zwei Übungen nacheinander und stellt dazwischen um. */
 function gruppenPlan(id) {
   const g = schritte(id), folge = g.map(s => s[0].block), spiel = folge.findIndex((_, i) => folge.slice(i, i + 5).join() === 'sp,tr,sl,sl,sp'); if (spiel < 0) return null;
   const t = trainingVon(id), personen = anzahlFuer(t), stab = Math.min(8, t.platz?.stab || anmeldungZu(t)?.staff || 2), vorschlag = Math.max(1, Math.min(MAXGRUPPEN, stab, Math.floor(personen / MINKINDER))), n = Math.min(MAXGRUPPEN, t.platz?.gruppenzahl || vorschlag);
   const lernen = [spiel + 2, spiel + 3], [a, b] = lernen.map(i => g[i].filter(x => x.block !== 'go')), uebungen = [a[0], b[0], ...a.slice(1), ...b.slice(1)], felder = schlussFelder(personen);
-  const gruppen = Array.from({ length: n }, (_, i) => ({ name: 'ABCDE'[i], personen: Math.floor(personen / n) + (i < personen % n ? 1 : 0), trainer: [0, 1, 2].map(h => (i + h) % n + 1) }));
-  return { spiel, pause: spiel + 1, lernen, schluss: spiel + 4, uebungen, personen, stab, vorschlag, n, gruppen, felder: felder.map((p, i) => ({ p, trainer: gruppen.map((_, j) => j + 1).filter(j => (j - 1) % felder.length === i) })) };
+  const gruppen = Array.from({ length: n }, (_, i) => ({ name: 'ABCDE'[i], personen: Math.floor(personen / n) + (i < personen % n ? 1 : 0), bleibt: n % 2 === 1 && i === n - 1, trainer: [i, i, n % 2 && i === n - 1 ? i : i ^ 1].map(x => x + 1) }));
+  return { spiel, pause: spiel + 1, lernen, schluss: spiel + 4, uebungen, personen, stab, vorschlag, n, soviel: n + n % 2, gruppen, felder: felder.map((p, i) => ({ p, trainer: gruppen.map((_, j) => j + 1).filter(j => (j - 1) % felder.length === i) })) };
 }
-const uebungNr = (G, q, runde) => G.n > 1 ? q.trainer[runde + 1] : runde + 1;
+const uebungNr = (G, q, runde) => q.trainer[runde + 1] + (q.bleibt ? runde : 0);
+const tauschText = G => { const fest = G.gruppen.find(q => q.bleibt), paare = G.gruppen.filter((q, i) => !q.bleibt && i % 2 === 0).map(q => `${q.name} und ${G.gruppen[G.gruppen.indexOf(q) + 1].name}`); return `${paare.join(', ')} tauschen das Feld.${fest ? ` ${fest.name} bleibt, Trainer ${fest.trainer[2]} stellt die Übung um.` : ''}`; };
 const gegen = p => `${Math.ceil(p / 2)} gegen ${Math.floor(p / 2)}`, trainerText = l => l.length ? `Trainer ${l.join(' und ')}` : 'ohne eigenen Trainer';
 /* Das Goalietraining dauert bis zur nächsten Goaliegruppe oder bis zum Schlussspiel: [{ x, von, bis }]. */
 function goalieZeiten(id, G) { const l = schritte(id).slice(0, G.schluss).flatMap((s, i) => s.filter(x => x.block === 'go').slice(0, 1).map(x => ({ x, von: i }))); l.forEach((q, i) => { q.bis = l[i + 1]?.von ?? G.schluss; }); return l; }
@@ -67,17 +69,18 @@ function gruppenSchritt(id, i) {
   const name = q => G.n > 1 ? `Gruppe ${q.name}, ${q.personen} Kinder` : 'Alle zusammen';
   if (i === G.spiel) for (const q of G.gruppen) liste.push([name(q), `Trainer ${q.trainer[0]}`]);
   if (runde >= 0) {
+    if (runde && G.n > 1) liste.push(['Wechsel', tauschText(G)]);
     for (const q of G.gruppen) { const nr = uebungNr(G, q, runde), x = G.uebungen[nr - 1]; liste.push([name(q), `Trainer ${q.trainer[runde + 1]}, ${x ? `Übung ${nr}${teilTitel(x) ? `: ${teilTitel(x)}` : ''}` : `Übung ${nr} fehlt noch`}`]); }
-    if (G.n > 1) { titel = `Spielen lernen, Runde ${runde + 1}`; teile = G.uebungen.map((x, n) => ({ x, kopf: n < G.n ? `Übung ${n + 1}, Trainer ${n + 1}: ${teilTitel(x) || 'noch offen'}` : `Dazu: ${nennen(x)}` })).filter((q, n) => n < G.n || ohne.includes(q.x)); }
+    if (G.n > 1) { titel = `Spielen lernen, Runde ${runde + 1}`; const jetzt = new Map(G.gruppen.map(q => [uebungNr(G, q, runde) - 1, q.trainer[runde + 1]])); teile = G.uebungen.map((x, n) => ({ x, kopf: jetzt.has(n) ? `Übung ${n + 1}, Trainer ${jetzt.get(n)}: ${teilTitel(x) || 'noch offen'}` : `Dazu: ${nennen(x)}` })).filter((q, n) => jetzt.has(n) || n >= G.soviel && ohne.includes(q.x)); }
   }
   if (i === G.schluss) G.felder.forEach((f, n) => liste.push([G.felder.length > 1 ? `Feld ${n + 1}` : 'Ein Feld', `${gegen(f.p)}, ${trainerText(f.trainer)}`]));
   const go = goalieZeiten(id, G).find(q => q.von <= i && i < q.bis); if (go) { liste.push([teilTitel(go.x) || 'Goalies', 'beim Goalietrainer']); if (go.von === i && hatInhalt(go.x)) teile.push({ x: go.x, kopf: nennen(go.x) }); }
   return { titel, liste, teile };
 }
-/* Jeder Trainer braucht beim Lernen eine Übung: fehlende als offene Teile anlegen, leere überzählige entfernen. */
+/* Jeder Trainer braucht beim Lernen eine Übung, der mit der übrigen Gruppe zwei: fehlende als offene Teile anlegen, leere überzählige entfernen. */
 async function uebungenAngleichen(id) {
   const G = gruppenPlan(id); if (!G) return '';
-  const fehlt = G.n - G.uebungen.length, zuviel = G.uebungen.slice(Math.max(2, G.n)).filter(x => !x.minuten && !hatInhalt(x));
+  const fehlt = G.soviel - G.uebungen.length, zuviel = G.uebungen.slice(G.soviel).filter(x => !x.minuten && !hatInhalt(x));
   if (fehlt > 0) {
     const letzter = schritte(id)[G.lernen[1]].at(-1), neu = Array.from({ length: fehlt }, (_, i) => leererTeil(id, letzter.pos + 1 + i, 'sl', { minuten: 0 })), { error } = await db.from('training_teile').insert(neu); if (error) return fehlertext(error);
     for (const x of teileVon(id).filter(x => x.pos > letzter.pos)) aendere('training_teile', x, { pos: x.pos + fehlt }); bib.roh.teile.push(...neu);
@@ -117,7 +120,7 @@ function gruppenWahl(id, neu) {
   const andere = skills ? el('button', { type: 'button', class: 'zweit', id: 'g-skills', onclick: () => tun(() => skillsSetzen(id, 'tr'), '#g-skills') }, 'Andere Skills für die Trinkpause') : null;
   return el('div', { class: 'stapel' }, start, el('div', { class: 'zeile' }, el('span', { class: 'beschriftung' }, 'Trainer, ohne Goalietrainer'), el('div', { class: 'reihe' }, stab(-1), el('strong', { class: 'stab' }, String(G.stab)), stab(1))),
     el('div', {}, el('span', { class: 'beschriftung' }, 'Gruppen'), el('div', { class: 'fuenfe', role: 'group', 'aria-label': 'Gruppen' }, ...[1, 2, 3, 4, 5].map(n => el('button', { type: 'button', class: 'wahl', id: `g-${n}`, 'aria-pressed': String(n === G.n), onclick: () => setze({ gruppenzahl: n }, `#g-${n}`) }, String(n))))),
-    el('p', { class: 'leise', role: 'status' }, hinweis), G.uebungen.length < G.n ? el('button', { type: 'button', class: 'zweit', id: 'g-uebungen', onclick: () => setze({}, '.fuenfe [aria-pressed=true]') }, `Übungen für ${G.n} Trainer anlegen`) : null, andere, fehler);
+    el('p', { class: 'leise', role: 'status' }, hinweis), G.uebungen.length < G.soviel ? el('button', { type: 'button', class: 'zweit', id: 'g-uebungen', onclick: () => setze({}, '.fuenfe [aria-pressed=true]') }, 'Fehlende Übungen anlegen') : null, andere, fehler);
 }
 
 /* Ablauf wechseln. Geplante Übungen wandern in den passenden Teil. Was keinen Platz hat, steht in «verloren». */

@@ -114,10 +114,10 @@ function planRechnen(id, ersatz = new Map(), raster = null, gruppen = false) {
   for (const x of teile) { if (x.minuten || !phasen.length) phasen.push({ x, mit: [], minuten: x.minuten }); else phasen.at(-1).mit.push(x); }
   const paar = gruppen && gruppenPaar(id);
   if (paar) { const i = phasen.findIndex(q => q.x === paar[0]), [b] = phasen.splice(i + 1, 1); Object.assign(phasen[i], { mit: [b.x], wechsel: phasen[i].minuten, minuten: phasen[i].minuten + b.minuten }); }
-  /* Ablauf in Gruppen: «gruppen» sagt, wie oft jede Übung gleichzeitig läuft, «je» für wie viele. In der zweiten Lernrunde steht alles schon. */
+  /* Ablauf in Gruppen: «gruppen» sagt, wie oft jede Übung gleichzeitig läuft, «je» für wie viele. In der zweiten Lernrunde bleibt alles stehen («wie»), nur die übrige Gruppe bekommt auf ihrem Feld eine neue Übung («vor»). */
   const G = gruppenPlan(id); if (G) {
     const teilen = (i, je, l) => { const ph = phasen[i]; ph.gruppen = new Map(l); ph.je = je; [ph.x, ...ph.mit] = l.map(q => q[0]); }; for (const ph of phasen) ph.mit = ph.mit.filter(x => x.block !== 'go');
-    const je = Math.round(p / G.n); if (G.n > 1) { teilen(G.spiel, je, [[phasen[G.spiel].x, G.n]]); G.lernen.forEach((i, r) => { teilen(i, je, G.uebungen.slice(0, G.n).map(x => [x, 1])); phasen[i].titel = `Spielen lernen, Runde ${r + 1}`; }); phasen[G.lernen[1]].wie = phasen[G.lernen[0]]; }
+    const je = Math.round(p / G.n); if (G.n > 1) { teilen(G.spiel, je, [[phasen[G.spiel].x, G.n]]); G.lernen.forEach((i, r) => { teilen(i, je, G.gruppen.map(q => G.uebungen[uebungNr(G, q, r) - 1]).filter(Boolean).map(x => [x, 1])); phasen[i].titel = `Spielen lernen, Runde ${r + 1}`; }); phasen[G.lernen[1]][G.n % 2 ? 'vor' : 'wie'] = phasen[G.lernen[0]]; }
     teilen(G.schluss, G.felder[0].p, [[phasen[G.schluss].x, G.felder.length]]);
   }
   for (const ph of phasen) ph.name = ph.titel ? ph.titel : ph.wechsel ? `${nennen(ph.x)} und ${nennen(ph.mit[0])}` : nennen(ph.x);
@@ -127,6 +127,8 @@ function planRechnen(id, ersatz = new Map(), raster = null, gruppen = false) {
     const bloecke = alle.filter(a => a.A?.e.length); ph.bloecke = []; ph.felder = [];
     const leute = Math.max(1, Math.floor(p / (bloecke.length || 1))), frei = { g: platz.tore, m: platz.mini }; let soll = []; ph.ersetzt = '';
     for (const { x, A } of bloecke) {
+      const fest = ph.vor?.bloecke.find(q => q.x === x), bisher = ph.vor?.bloecke.find(q => ![ph.x, ...ph.mit].includes(q.x))?.felder;
+      if (fest) { for (const a of ['g', 'm']) frei[a] = Math.max(0, frei[a] - fest.dinge.filter(d => d.art === a).length); ph.bloecke.push(fest); ph.felder.push(...fest.felder); soll.push(...fest.dinge); ph.ersetzt ||= fest.ersetzt; continue; }
       const anGruppen = ph.gruppen?.get(x);
       const torZahl = A.e.filter(d => d[0] === 'g').length, zuZweit = !G && platz.trainer === 2 && bloecke.length === 1 && A.p, n = Math.min(4, anGruppen ? anGruppen * Math.max(1, Math.round(ph.je / (A.p || ph.je))) : Math.max(1, Math[zuZweit ? 'floor' : 'round'](leute / (A.p || leute))), torZahl ? Math.max(1, Math.floor(frei.g / torZahl)) : 4); let best = null;
       for (let r = 0; r < 4; r++) {
@@ -139,10 +141,12 @@ function planRechnen(id, ersatz = new Map(), raster = null, gruppen = false) {
           const f = felderVorher.flatMap(c => Array.from({ length: qx * qy }, (_, i) => ({ x: c.x + i % qx * c.w / qx, y: c.y + Math.floor(i / qx) * c.h / qy, w: c.w / qx, h: c.h / qy }))), geht = (a, b) => a / b > .65 && a / b < 1.5;
           if (f.length >= n && f.every(c => geht(c.w, D.b) && geht(c.h, D.h))) wahl.push([f.slice(0, n), Math.min(1, f[0].w / D.b, f[0].h / D.h)]);
         }
+        /* Die Gruppe, die bei ihrem Trainer bleibt, bleibt wenn möglich auch auf ihrem Feld. */
+        if (bisher && [bisher[0].w / D.b, bisher[0].h / D.h].every(v => v > .65 && v < 1.5)) wahl.push([bisher, Math.min(1, bisher[0].w / D.b, bisher[0].h / D.h)]);
         for (const [felder, k] of wahl) {
           const b = bedarf(D, felder, platz, { ...frei }), v = vergleiche(steht, [...soll, ...b.dinge], [...ph.felder, ...felder], platz);
           const frueh = v.neu.filter(d => 'gm'.includes(d.art) || benutzt.some(c => inFeld(c, d.x, d.y, -.3))), fern = v.neu.length - frueh.length, abw = felder.reduce((s, c) => s + Math.abs(Math.log(c.w / D.b)) + Math.abs(Math.log(c.h / D.h)), 0) / felder.length;
-          const kosten = umbauSekunden({ ...v, neu: frueh }) + fern * .5 - dort * 15 + (n - felder.length) * 60 + abw * 40;
+          const kosten = umbauSekunden({ ...v, neu: frueh }) + fern * .5 - dort * 15 + (n - felder.length) * 60 + abw * 40 + (bisher && felder !== bisher ? 200 : 0);
           if (!best || kosten < best.kosten) best = { kosten, r, abw: abw + n - felder.length, felder, D, x, k, dinge: b.dinge, ersetzt: b.ersetzt, schaetzung: !!(A.geschaetzt || A.s) };
         }
       }
