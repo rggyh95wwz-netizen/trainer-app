@@ -2,8 +2,8 @@
 /* Abläufe: aus welchen Teilen ein Training besteht. Welcher Ablauf gilt, erkennt die App an den Teilen, er wird nicht eigens gespeichert.
    «Kinder in Gruppen»: Zwei Hälften mit je zwei Teilen am Stück beim gleichen Trainer. Bis zu fünf Gruppen üben gleichzeitig, immer zwei tauschen nach der ersten Hälfte. */
 const ABLAEUFE = {
-  gruppen: { name: 'Kinder in Gruppen', text: 'Wie Winterthur E, mit 1 bis 5 Gruppen und Goalietraining. Beginnt 10 Minuten früher mit freiem Spiel.', kinder: true, vor: 10,
-    teile: [['fv', 10], ['fs', 10], ['ei', 10], ['we', 2, 'Wechsel in die Gruppen'], ['vi', 15], ['sp', 15], ['we', 2, 'Gruppen tauschen'], ['sl', 15], ['sp', 15], ['we', 1, 'Zusammenkommen'], ['au', 5]] },
+  gruppen: { name: 'Kinder in Gruppen', text: 'Spielen lernen und Spiel im Wechsel, mit 1 bis 5 Gruppen und Goalietraining. Beginnt 10 Minuten früher mit freiem Spiel.', kinder: true, vor: 10,
+    teile: [['fv', 10], ['fs', 10], ['eb', 10], ['we', 2, 'Wechsel in die Gruppen'], ['sl', 15], ['sp', 15], ['we', 2, 'Gruppen tauschen'], ['sl', 15], ['sp', 15], ['we', 1, 'Zusammenkommen'], ['au', 5]] },
   winterthurE: { name: 'Winterthur E', text: 'Spielen und Lernen wechseln sich ab.', kinder: true, teile: [['fs', 10], ['ei', 10], ['sl', 15], ['sp', 15], ['vi', 15], ['sp', 15], ['au', 10]] },
   winterthurF: { name: 'Winterthur F', text: 'Wie E, mit kürzeren Teilen und einem Spiel mehr.', kinder: true, teile: [['fs', 10], ['ei', 10], ['sp', 10], ['sl', 15], ['sp', 10], ['vi', 15], ['sp', 10], ['au', 10]] },
   kinder: { name: 'SFV Kinderfussball', text: 'Ablauf aus Kickstart, mit dem Match am Schluss.', kinder: true, teile: [['ei', 15], ['sp', 15], ['sl', 15], ['vi', 15], ['sp', 20], ['au', 10]] },
@@ -45,7 +45,7 @@ function gruppenBild(id) {
   const G = gruppenPlan(id); if (!G) return null;
   const t = trainingVon(id), g = schritte(id), b = beginnMinuten(t), z = zeiten(g.map(s => ({ minuten: dauer(s) / 60 }))), wann = i => b === null ? `${z[i].von}′` : uhr(b + z[i].von), lang = i => dauer(g[i]) / 60;
   const kasten = (x, min, klasse, text) => { const e = el('div', { class: `gteil ${klasse || ''}` }, el('strong', {}, min ? `${min}′ ` : '', blockName(x)), ...[text].flat().filter(Boolean).map(s => el('span', {}, s))); e.style.minHeight = `${Math.max(min < 4 ? 24 : 40, min * 4)}px`; return e; };
-  const klasse = x => x.block === 'we' ? 'wechsel' : x.block === 'fv' ? 'frei' : ['vi', 'sl', 'sp', 'fs'].includes(x.block) ? x.block : bereichKlasse(x);
+  const klasse = x => x.block === 'we' ? 'wechsel' : x.block === 'fv' ? 'frei' : ['vi', 'sl', 'sp', 'fs'].includes(x.block) ? x.block : ['ei', 'eb'].includes(x.block) ? 'ei' : bereichKlasse(x);
   const zeilen = [];
   for (let i = 0; i < g.length; i++) {
     const h = G.halb.findIndex(x => x[0] === i), [x] = g[i];
@@ -69,7 +69,7 @@ function gruppenWahl(id, neu) {
 }
 
 /* Ablauf wechseln. Geplante Übungen wandern in den passenden Teil. Was keinen Platz hat, steht in «verloren». */
-const AUCH = { ei: ['p1', 'p2'], p1: ['ei', 'p2'], p2: ['ei', 'fs'], p3: ['vi'], vi: ['p3'], sl: ['h1', 'zb', 'sb', 'h2'], h1: ['sl', 'sb', 'zb'], h2: ['zb', 'sp', 'sb', 'sl', 'vi'], sb: ['h1', 'h2', 'sp', 'sl'], zb: ['h2', 'sl', 'p3', 'vi'], sp: ['h2', 'sb', 'sp', 'h1', 'p2'] };
+const AUCH = { eb: ['ei', 'p1', 'vi', 'p2', 'p3'], ei: ['eb', 'p1', 'p2'], p1: ['eb', 'ei', 'p2'], p2: ['ei', 'eb', 'fs'], p3: ['vi'], vi: ['p3', 'eb'], sl: ['h1', 'h2', 'zb', 'sb'], h1: ['sl', 'sb', 'zb'], h2: ['zb', 'sp', 'sb', 'sl', 'vi'], sb: ['h1', 'h2', 'sp', 'sl'], zb: ['h2', 'sl', 'p3', 'vi'], sp: ['sb', 'sp', 'h2', 'h1', 'p2'] };
 const hatInhalt = x => !!(x.uebung_id || x.titel && !vonSelbst.has(x.titel) || x.notiz || x.material || x.organisation !== null || x.beschreibung !== null || x.coaching !== null || x.variationen !== null);
 function ablaufPlan(id, key) {
   const alt = schritte(id).map(s => s.filter(hatInhalt)).filter(s => s.length), frei = new Set(alt), neu = ablaufTeile(id, key), nimmt = new Map();

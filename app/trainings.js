@@ -5,7 +5,7 @@ const BLOECKE = {
   p3: { bereich: 'Einstieg', name: 'Explosivität', minuten: 10, teil: 'p3' }, h1: { bereich: 'Hauptteil', name: 'Hauptteil 1', minuten: 15, teil: 'sf' },
   h2: { bereich: 'Hauptteil', name: 'Hauptteil 2', minuten: 15, teil: 'sf' }, sp: { bereich: 'Hauptteil', name: 'Spiel', minuten: 20, teil: 'spiel' },
   au: { bereich: 'Ausklang', name: 'Ausklang', minuten: 5, teil: 'aus' },
-  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' },
+  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' }, eb: { bereich: 'Einstieg', name: 'Ball und Bewegung', minuten: 10, teil: 'ein' },
   vi: { bereich: 'Hauptteil', name: 'Vielseitigkeit', minuten: 15, teil: 'ein', fokus: 'AT' }, sl: { bereich: 'Hauptteil', name: 'Spielen lernen', minuten: 15, teil: 'sf' }, sb: { bereich: 'Hauptteil', name: 'Spielblock', minuten: 30, teil: 'sf' }, zb: { bereich: 'Hauptteil', name: 'Technik und Schnelligkeit', minuten: 15, teil: 'ue' },
   we: { bereich: 'Einstieg', name: 'Wechsel', minuten: 2 }, go: { bereich: 'Hauptteil', name: 'Goalietraining', minuten: 0 } };
 const zwei = n => String(n).padStart(2, '0');
@@ -63,7 +63,7 @@ function leeresTraining(datum, angaben = vereinAngaben(datum)) {
   const nr = letztes && teileVon(letztes.id).map(x => x.uebung_id?.match(/^B4-(?:FU|KN|HÜ|HA)([1-4])$/)?.[1]).find(Boolean);
   const big4 = ['FU', 'KN', 'HÜ', 'HA'].map(b => `B4-${b}${nr ? nr % 4 + 1 : 1}`).filter(x => bib.nachId.has(x));
   const team_id = angaben.team_id || letztes?.team_id || null, ablauf = ablaufFuerTeam(team_id), vor = ABLAEUFE[ablauf].vor || 0, basis = { beginn: letztes ? spaeter(letztes.beginn, vorVon(letztes.id)) : null, minuten: 90, ...angaben };
-  const teile = ablaufTeile(id, ablauf).flatMap(s => [...s, ...(['p1', 'ei'].includes(s[0].block) ? big4.map(uebung_id => leererTeil(id, 0, s[0].block, { uebung_id, minuten: 0 })) : [])]);
+  const teile = ablaufTeile(id, ablauf).flatMap(s => [...s, ...(['p1', 'ei', 'eb'].includes(s[0].block) ? big4.map(uebung_id => leererTeil(id, 0, s[0].block, { uebung_id, minuten: 0 })) : [])]);
   return { training: { id, person: bib.ich.id, team_id, vorlage: false, fuer_alle: false, code: null, titel: '', datum, anzahl: null, fokus: [], ziele: '', rueckblick: '', ...basis, beginn: spaeter(basis.beginn, -vor), minuten: basis.minuten + vor }, teile };
 }
 function kopie(t, aenderung) {
