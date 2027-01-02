@@ -114,10 +114,10 @@ function planRechnen(id, ersatz = new Map(), raster = null, gruppen = false) {
   for (const x of teile) { if (x.minuten || !phasen.length) phasen.push({ x, mit: [], minuten: x.minuten }); else phasen.at(-1).mit.push(x); }
   const paar = gruppen && gruppenPaar(id);
   if (paar) { const i = phasen.findIndex(q => q.x === paar[0]), [b] = phasen.splice(i + 1, 1); Object.assign(phasen[i], { mit: [b.x], wechsel: phasen[i].minuten, minuten: phasen[i].minuten + b.minuten }); }
-  /* Ablauf in Gruppen: «gruppen» sagt, wie oft jede Übung gleichzeitig läuft, «je» für wie viele. In der zweiten Lernrunde steht alles schon. */
+  /* Ablauf in Gruppen: «gruppen» sagt, wie oft jede Übung gleichzeitig läuft, «je» für wie viele. In der zweiten Lernrunde bleibt alles stehen («wie»), nur die übrige Gruppe bekommt auf ihrem Feld Übung 2 («vor»). */
   const G = gruppenPlan(id); if (G) {
     const teilen = (i, je, l) => { const ph = phasen[i]; ph.gruppen = new Map(l); ph.je = je; [ph.x, ...ph.mit] = l.map(q => q[0]); }; for (const ph of phasen) ph.mit = ph.mit.filter(x => x.block !== 'go');
-    const je = Math.round(p / G.n); if (G.n > 1) { teilen(G.spiel, je, [[phasen[G.spiel].x, G.n]]); G.lernen.forEach((i, r) => { teilen(i, je, G.uebungen.slice(0, G.n).map(x => [x, 1])); phasen[i].titel = `Spielen lernen, Runde ${r + 1}`; }); phasen[G.lernen[1]].wie = phasen[G.lernen[0]]; }
+    const je = Math.round(p / G.n); if (G.n > 1) { teilen(G.spiel, je, [[phasen[G.spiel].x, G.n]]); G.lernen.forEach((i, r) => { teilen(i, je, G.uebungen.map((x, k) => [x, G.gruppen.filter(q => uebungNr(G, q, r) === k + 1).length])); phasen[i].titel = `Spielen lernen, Runde ${r + 1}`; }); phasen[G.lernen[1]][G.n % 2 ? 'vor' : 'wie'] = phasen[G.lernen[0]]; }
     teilen(G.schluss, G.felder[0].p, [[phasen[G.schluss].x, G.felder.length]]);
   }
   for (const ph of phasen) ph.name = ph.titel ? ph.titel : ph.wechsel ? `${nennen(ph.x)} und ${nennen(ph.mit[0])}` : nennen(ph.x);
@@ -127,7 +127,14 @@ function planRechnen(id, ersatz = new Map(), raster = null, gruppen = false) {
     const bloecke = alle.filter(a => a.A?.e.length); ph.bloecke = []; ph.felder = [];
     const leute = Math.max(1, Math.floor(p / (bloecke.length || 1))), frei = { g: platz.tore, m: platz.mini }; let soll = []; ph.ersetzt = '';
     for (const { x, A } of bloecke) {
-      const anGruppen = ph.gruppen?.get(x);
+      /* Runde 2 mit ungerader Zahl: Alles bleibt stehen, nur auf den Feldern der übrigen Gruppe kommt Übung 2 statt Übung 1. */
+      let bisher = null; if (ph.vor) {
+        const eins = ph.vor.bloecke.find(q => q.x === ph.x), zahl = ph.vor.gruppen.get(ph.x), je = eins ? Math.floor(eins.felder.length / zahl) : 0, bleiben = eins ? eins.felder.slice(0, eins.felder.length - je) : [];
+        const fest = x === ph.x ? eins && { ...eins, felder: bleiben, dinge: bedarf(eins.D, bleiben, platz, { ...frei }).dinge } : ph.vor.bloecke.find(q => q.x === x);
+        if (fest) { for (const a of ['g', 'm']) frei[a] = Math.max(0, frei[a] - fest.dinge.filter(d => d.art === a).length); ph.bloecke.push(fest); ph.felder.push(...fest.felder); soll.push(...fest.dinge); ph.ersetzt ||= fest.ersetzt; }
+        if (x === ph.x) continue; if (je) bisher = eins.felder.slice(-je);
+      }
+      const anGruppen = ph.vor ? 1 : ph.gruppen?.get(x);
       const torZahl = A.e.filter(d => d[0] === 'g').length, zuZweit = !G && platz.trainer === 2 && bloecke.length === 1 && A.p, n = Math.min(4, anGruppen ? anGruppen * Math.max(1, Math.round(ph.je / (A.p || ph.je))) : Math.max(1, Math[zuZweit ? 'floor' : 'round'](leute / (A.p || leute))), torZahl ? Math.max(1, Math.floor(frei.g / torZahl)) : 4); let best = null;
       for (let r = 0; r < 4; r++) {
         const D = gedreht(A, r), dort = D.e.reduce((s, d) => s + (d[3] === ziel ? d[0] === 'g' ? 2 : d[0] === 'm' ? 1 : 0 : 0), 0);
@@ -139,16 +146,18 @@ function planRechnen(id, ersatz = new Map(), raster = null, gruppen = false) {
           const f = felderVorher.flatMap(c => Array.from({ length: qx * qy }, (_, i) => ({ x: c.x + i % qx * c.w / qx, y: c.y + Math.floor(i / qx) * c.h / qy, w: c.w / qx, h: c.h / qy }))), geht = (a, b) => a / b > .65 && a / b < 1.5;
           if (f.length >= n && f.every(c => geht(c.w, D.b) && geht(c.h, D.h))) wahl.push([f.slice(0, n), Math.min(1, f[0].w / D.b, f[0].h / D.h)]);
         }
+        /* Die Gruppe, die bei ihrem Trainer bleibt, bleibt wenn möglich auch auf ihrem Feld. */
+        if (bisher?.length >= n && [bisher[0].w / D.b, bisher[0].h / D.h].every(v => v > .65 && v < 1.5)) wahl.push([bisher.slice(0, n), Math.min(1, bisher[0].w / D.b, bisher[0].h / D.h)]);
         for (const [felder, k] of wahl) {
           const b = bedarf(D, felder, platz, { ...frei }), v = vergleiche(steht, [...soll, ...b.dinge], [...ph.felder, ...felder], platz);
           const frueh = v.neu.filter(d => 'gm'.includes(d.art) || benutzt.some(c => inFeld(c, d.x, d.y, -.3))), fern = v.neu.length - frueh.length, abw = felder.reduce((s, c) => s + Math.abs(Math.log(c.w / D.b)) + Math.abs(Math.log(c.h / D.h)), 0) / felder.length;
-          const kosten = umbauSekunden({ ...v, neu: frueh }) + fern * .5 - dort * 15 + (n - felder.length) * 60 + abw * 40;
+          const kosten = umbauSekunden({ ...v, neu: frueh }) + fern * .5 - dort * 15 + (n - felder.length) * 60 + abw * 40 + (bisher && !bisher.includes(felder[0]) ? 200 : 0);
           if (!best || kosten < best.kosten) best = { kosten, r, abw: abw + n - felder.length, felder, D, x, k, dinge: b.dinge, ersetzt: b.ersetzt, schaetzung: !!(A.geschaetzt || A.s) };
         }
       }
       if (!best) continue;
       for (const a of ['g', 'm']) frei[a] = Math.max(0, frei[a] - best.dinge.filter(d => d.art === a).length);
-      ph.bloecke.push(best); ph.felder.push(...best.felder); abweichung += best.abw; soll.push(...best.dinge); ph.ersetzt ||= best.ersetzt;
+      best.umgestellt = !!ph.vor; ph.bloecke.push(best); ph.felder.push(...best.felder); abweichung += best.abw; soll.push(...best.dinge); ph.ersetzt ||= best.ersetzt;
       /* Zwei Trainer: Die Hauptgruppe ist so gross wie vorgesehen, der Rest macht die Übung angepasst daneben. */
       const rest = zuZweit ? p - best.felder.length * A.p : 0; if (rest < 3) continue;
       const idee = ersatz.get(x.id) || uebungVon(x), D = gedreht(idee.varianten?.length && passendeVariante(idee, rest) ? aufbauVon({ uebung_id: idee.id, titel: '' }, rest, team, idee) : verkleinert(A, rest), best.r);
@@ -217,7 +226,7 @@ function umbau(id) {
     if (art === 'teil') {
       for (const [wer, was] of gruppenSchritt(id, phasen.indexOf(ph))?.liste || []) punkte.push(`${wer}: ${was}`);
       if (ph.wechsel) punkte.push(`Zwei Gruppen mit je rund ${Math.ceil(plan.p / 2)} Personen. ${b === null ? `Nach ${ph.wechsel} Minuten` : `Um ${uhr(b + ph.ab + ph.wechsel)}`} wechseln sie.${platz.trainer === 2 ? ' Jeder Trainer bleibt bei seiner Übung.' : ''}`);
-      for (const B of ph.bloecke) { const n = B.felder.length, c = B.felder[0], je = B.D.p; punkte.push(`${B.zweite ? 'Zweite Gruppe, angepasst: ' : ph.bloecke[1]?.zweite ? 'Hauptgruppe: ' : ph.bloecke.length > 1 ? `${nennen(B.x)}: ` : ''}${n === 1 ? '1 Feld' : `${n} Felder`}, ${B.schaetzung ? 'rund ' : ''}${Math.round(Math.max(c.w, c.h))} × ${Math.round(Math.min(c.w, c.h))} m${je ? `, ${n > 1 ? 'je ' : ''}${Math.min(je, plan.p)} Personen` : ''}`); if (B.k < .8) punkte.push('Das Feld ist etwas kleiner als vorgesehen, damit es auf den Platz passt.'); const rest = ph.gruppen ? 0 : plan.p - ph.bloecke.reduce((s, q) => s + q.felder.length * q.D.p, 0); if (ph.bloecke.length === 1 && je && rest > 0) punkte.push(`${rest === 1 ? '1 Person wechselt' : `${rest} Personen wechseln`} ab.`); }
+      for (const B of ph.bloecke) { const n = B.felder.length, c = B.felder[0], je = B.D.p; punkte.push(`${B.umgestellt ? `Umstellen auf ${nennen(B.x)}: ` : B.zweite ? 'Zweite Gruppe, angepasst: ' : ph.bloecke[1]?.zweite ? 'Hauptgruppe: ' : ph.bloecke.length > 1 ? `${nennen(B.x)}: ` : ''}${n === 1 ? '1 Feld' : `${n} Felder`}, ${B.schaetzung ? 'rund ' : ''}${Math.round(Math.max(c.w, c.h))} × ${Math.round(Math.min(c.w, c.h))} m${je ? `, ${n > 1 ? 'je ' : ''}${Math.min(je, plan.p)} Personen` : ''}`); if (B.k < .8) punkte.push('Das Feld ist etwas kleiner als vorgesehen, damit es auf den Platz passt.'); const rest = ph.gruppen ? 0 : plan.p - ph.bloecke.reduce((s, q) => s + q.felder.length * q.D.p, 0); if (ph.bloecke.length === 1 && je && rest > 0) punkte.push(`${rest === 1 ? '1 Person wechselt' : `${rest} Personen wechseln`} ab.`); }
       if (ph.ersetzt) punkte.push(`Pylonentore statt ${ph.ersetzt}, weil im Depot nicht genug stehen.`);
       if (['we', 'tr'].includes(ph.x.block)) punkte.push('Zeit zum Trinken, Wechseln und Umstellen.'); else if (!ph.bloecke.length) punkte.push(ph.offen.length ? 'Für diese Übung kennt die App den Aufbau noch nicht.' : uebungVon(ph.x) ? 'Braucht keinen Aufbau.' : 'Noch keine Übung gewählt.');
       if (ph.bloecke.length && !ph.umbau && ph !== phasen.find(q => q.bloecke.length)) punkte.push('Kein Umbau: Hier steht schon alles bereit.');
