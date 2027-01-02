@@ -51,7 +51,7 @@ function startSeite() {
   });
   const neu = text => el('button', { type: 'button', class: amTag.length ? 'text' : 'riesig', onclick: e => anlegen(e.target, status, () => leeresTraining(wahl)) }, text);
   zeige(el('header', { class: 'kopf' }, el('h1', { tabindex: '-1' }, datum.toLocaleDateString('de-CH', { month: 'long', year: wahl.slice(0, 4) === heute.slice(0, 4) ? undefined : 'numeric' })),
-    montag !== montagVon(heute) ? el('button', { type: 'button', class: 'text', onclick: () => geh(null, `#tag-${heute}`) }, 'Heute') : null, pfeil(-7, 'Woche zurück', 'links'), pfeil(7, 'Woche vor', 'rechts'), themaKnopf()),
+    montag !== montagVon(heute) ? el('button', { type: 'button', class: 'text', onclick: () => geh(null, `#tag-${heute}`) }, 'Heute') : null, pfeil(-7, 'Woche zurück', 'links'), pfeil(7, 'Woche vor', 'rechts'), ladeKnopf()),
     el('div', { class: 'woche', role: 'group', 'aria-label': 'Woche' }, ...tage),
     ...amTag.map(tagesKarte), ...verein.map(s => vereinKarte(s, wahl, status)),
     amTag.length || verein.length ? null : el('section', { class: 'tageskarte' }, el('div', {}, el('p', { class: 'leise' }, datumLang(wahl)), el('h2', { class: 'gross' }, 'Kein Training geplant')),

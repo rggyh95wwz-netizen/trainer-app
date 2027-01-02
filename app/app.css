@@ -7,6 +7,7 @@
   --titel: 'Barlow Condensed', Barlow, system-ui, sans-serif; font: 17px/1.4 Barlow, system-ui, sans-serif; background: var(--bg); color: var(--fg); }
 :root[data-thema=dunkel] { color-scheme: dark; --bg: #0E1713; --fg: #EDF4EF; --karte: #1A2721; --leise: #A9BAB0; --akzent: #D8F24A; --auf-akzent: #0E1713; --sanft: #2A3B33; --haupt: #235038; --linie: #2A3B33; --rand: #6F8378; --warn: #FFC879; --rot: #FDA29B; --stern: #FBBF24; --gelb: #574A14; --blau: #1F3B66; --orange: #6A3820; --nah: #7A4310; }
 * { box-sizing: border-box; }
+html { overscroll-behavior-y: contain; }   /* sonst lädt Android die ganze Seite neu */
 body { margin: 0; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); min-height: 100dvh; display: flex; flex-direction: column; }
 main { width: 100%; max-width: 26rem; margin: 0 auto; padding-top: 12vh; flex: 1; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 main > * { flex: none; }
@@ -37,6 +38,7 @@ footer { text-align: center; padding: 16px; }
 .ort-platz footer, .ort-planen footer, .ort-einpacken footer, .ort-rueckblick footer, .ort-tafel footer { display: none; }
 #testband, #ohnenetz { margin: 0 -16px; padding: 4px 16px; background: #FDE68A; color: #422006; text-align: center; font-size: .85rem; font-weight: 600; }
 #ohnenetz { background: var(--sanft); color: inherit; }
+#laden { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translateX(-50%); margin: 0; padding: 10px 18px; border-radius: 24px; background: var(--akzent); color: var(--auf-akzent); font-weight: 600; white-space: nowrap; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 h1:focus { outline: none; }
@@ -390,7 +392,7 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .werkbank .viereck { margin-right: 4px; }
 @media print {
   :root, :root[data-thema=dunkel] { --bg: #fff; --fg: #000; --karte: #fff; --leise: #444; color-scheme: light; font-size: 12px; }
-  #testband, #leiste, footer, button, .video, .knopf, .zurueck, .drin .kasten, .kopf .rund { display: none !important; }
+  #testband, #laden, #leiste, footer, button, .video, .knopf, .zurueck, .drin .kasten, .kopf .rund { display: none !important; }
   .teile details { border-top: 1px solid #999; border-radius: 0; padding: 0; break-inside: avoid; }
   .skizzen { grid-template-columns: 1fr 1fr; } .skizzen img { max-height: 7cm; object-fit: contain; }
 }
