@@ -5,9 +5,9 @@ const BLOECKE = {
   p3: { bereich: 'Einstieg', name: 'Explosivität', minuten: 10, teil: 'p3' }, h1: { bereich: 'Hauptteil', name: 'Hauptteil 1', minuten: 15, teil: 'sf' },
   h2: { bereich: 'Hauptteil', name: 'Hauptteil 2', minuten: 15, teil: 'sf' }, sp: { bereich: 'Hauptteil', name: 'Spiel', minuten: 20, teil: 'spiel' },
   au: { bereich: 'Ausklang', name: 'Ausklang', minuten: 5, teil: 'aus' },
-  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' },
+  fv: { bereich: 'Einstieg', name: 'Freies Spiel, freiwillig', minuten: 10, teil: 'spiel' }, fs: { bereich: 'Einstieg', name: 'Freies Spiel', minuten: 10, teil: 'spiel' }, ei: { bereich: 'Einstieg', name: 'Einleitung', minuten: 10, teil: 'ein', fokus: 'TE' }, eb: { bereich: 'Einstieg', name: 'Aufwärmen mit Spass', minuten: 10, teil: 'ein' },
   vi: { bereich: 'Hauptteil', name: 'Vielseitigkeit', minuten: 15, teil: 'ein', fokus: 'AT' }, sl: { bereich: 'Hauptteil', name: 'Spielen lernen', minuten: 15, teil: 'sf' }, sb: { bereich: 'Hauptteil', name: 'Spielblock', minuten: 30, teil: 'sf' }, zb: { bereich: 'Hauptteil', name: 'Technik und Schnelligkeit', minuten: 15, teil: 'ue' },
-  we: { bereich: 'Einstieg', name: 'Wechsel', minuten: 2 }, go: { bereich: 'Hauptteil', name: 'Goalietraining', minuten: 0 } };
+  tr: { bereich: 'Einstieg', name: 'Trinkpause', minuten: 5, teil: 'ein' }, we: { bereich: 'Einstieg', name: 'Wechsel', minuten: 2 }, go: { bereich: 'Hauptteil', name: 'Goalietraining', minuten: 0 } };
 const zwei = n => String(n).padStart(2, '0');
 const tagText = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
 const datumLang = s => new Date(`${s}T12:00`).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: s.slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' });
@@ -81,7 +81,7 @@ async function anlegen(knopf, status, bauen, ziel = 'planen') {
   let { error } = await db.from('trainings').insert(training);
   if (!error && teile.length) { ({ error } = await db.from('training_teile').insert(teile)); if (error) await db.from('trainings').delete().eq('id', training.id); }
   if (error) { knopf.disabled = false; status.className = 'meldung'; status.textContent = fehlertext(error); return; }
-  bib.roh.trainings.push(training); bib.roh.teile.push(...teile); merken();
+  bib.roh.trainings.push(training); bib.roh.teile.push(...teile); merken(); await uebungenAngleichen(training.id);
   location.hash = `${ziel}/${training.id}`;
 }
 
@@ -111,7 +111,7 @@ function trainingZeigen(id) {
         : el('a', { class: 'knopf voll', href: `#platz/${id}` }, 'Auf den Platz'),
       aendern && meins(t) ? el('a', { class: 'knopf', href: `#planen/${id}` }, 'Ändern') : null, t.vorlage ? null : el('a', { class: 'knopf', href: `#umbau/${id}` }, 'Umbau')), status, anmeldungListe(anmeldungZu(t)), claudeHinweis(t, () => trainingZeigen(id)),
     absatz('Lernziele', t.ziele), material.length ? absatz('Material', material.join('\n')) : null,
-    ablaufBalken(id), haelften(id) ? el('details', { class: 'kasten', open: true }, el('summary', {}, 'Gruppen und Trainer'), gruppenBild(id)) : null, el('div', { class: 'teile' }, ...teile.map((x, i) => {
+    ablaufBalken(id), gruppenPlan(id) ? el('details', { class: 'kasten', open: true }, el('summary', {}, 'Gruppen und Trainer'), gruppenBild(id)) : null, el('div', { class: 'teile' }, ...teile.map((x, i) => {
       const { feld, bilder, leer } = teilInhalt(x);
       return el('details', { ontoggle: e => { if (e.target.open) skizzenZeigen(bilder.filter(k => !k.src)); } },
         el('summary', {}, el('span', {}, el('span', { class: 'leise' }, [blockName(x), zeitText(t, z[i])].filter(Boolean).join(' · ')), el('strong', {}, teilTitel(x) || 'Noch offen'))),
