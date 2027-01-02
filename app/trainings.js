@@ -119,6 +119,7 @@ function trainingZeigen(id) {
         el('summary', {}, el('span', {}, el('span', { class: 'leise' }, [blockName(x), zeitText(t, z[i])].filter(Boolean).join(' · ')), el('strong', {}, teilTitel(x) || 'Noch offen'))),
         leer ? el('p', { class: 'leise' }, 'Noch kein Inhalt.') : feld);
     })),
+    t.vorlage || !meins(t) ? null : notizenFeld(t),
     !t.vorlage && aendern && t.datum <= tagText(new Date()) ? rueckblickFeld(t) : null,
     aendern ? el('section', { class: 'kasten' }, el('h2', {}, 'Mehr'),
       t.vorlage ? null : el('button', { type: 'button', class: 'zweit', onclick: e => anlegen(e.target, status, () => kopie(t)) }, 'Kopie für heute anlegen'),
@@ -127,7 +128,7 @@ function trainingZeigen(id) {
       meins(t) ? loeschKnopf(t.vorlage ? 'Vorlage löschen' : 'Training löschen', async () => {
         const { data, error } = await db.from('trainings').delete().eq('id', id).select('id');
         if (error || !data.length) { status.className = 'meldung'; status.textContent = fehlertext(error || {}); status.scrollIntoView({ block: 'center' }); return; }
-        bib.roh.trainings = bib.roh.trainings.filter(x => x.id !== id); bib.roh.teile = bib.roh.teile.filter(x => x.training_id !== id); merken();
+        notizenAufraeumen(id); bib.roh.trainings = bib.roh.trainings.filter(x => x.id !== id); bib.roh.teile = bib.roh.teile.filter(x => x.training_id !== id); merken();
         location.hash = t.vorlage ? 'vorlagen' : '';
       }) : null) : null);
 }

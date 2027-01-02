@@ -61,6 +61,13 @@ insert into public.uebungen (id, titel, skizzen) values ('ben1', 'Bens Übung', 
 insert into public.trainings (id, datum, team_id) values ('00000000-0000-0000-0000-000000000002', '2027-01-05', '00000000-0000-0000-0000-0000000000b1');
 insert into public.training_teile (training_id, pos, uebung_id) values ('00000000-0000-0000-0000-000000000002', 1, 'frei');
 insert into public.bewertungen (uebung_id, sterne) values ('frei', 5);
+insert into public.platz_notizen (training_id, uebung_id, text) values ('00000000-0000-0000-0000-000000000002', 'frei', 'Feld grösser');
+insert into public.platz_notizen (training_id, bild) select '00000000-0000-0000-0000-000000000002', auth.uid() || '/platz-1.jpg';
+select test.verboten($$insert into public.platz_notizen (training_id) values ('00000000-0000-0000-0000-000000000002')$$, 'Leere Notiz');
+select test.verboten($$insert into public.platz_notizen (training_id, bild) values ('00000000-0000-0000-0000-000000000002', 'bibliothek/frei.jpg')$$, 'Notiz mit fremdem Bild');
+select test.verboten($$insert into public.platz_notizen (training_id, text) values ('00000000-0000-0000-0000-000000000001', 'x')$$, 'Notiz an der Vorlage für alle');
+select test.verboten($$insert into public.platz_notizen (training_id, uebung_id, text) values ('00000000-0000-0000-0000-000000000002', 'zu1', 'x')$$, 'Notiz zu einer gesperrten Übung');
+select test.verboten($$update public.platz_notizen set text = 'x'$$, 'Notiz ändern');
 select test.gleich((select count(*) from public.trainings), 2, 'Eigenes Training und Vorlage für alle');
 update public.trainings set platz = '{"teil": "halb"}' where datum = '2027-01-05';
 select test.gleich((select count(*) from public.trainings where platz->>'teil' = 'halb'), 1, 'Platz am eigenen Training');
@@ -89,6 +96,9 @@ select test.gleich((select count(*) from public.trainings), 1, 'Fremde Trainings
 select test.gleich((select count(*) from public.training_teile), 1, 'Fremde Teile unsichtbar');
 select test.gleich((select count(*) from public.teams), 0, 'Fremde Teams unsichtbar');
 select test.gleich((select count(*) from public.bewertungen), 0, 'Fremde Bewertungen unsichtbar');
+select test.gleich((select count(*) from public.platz_notizen), 0, 'Fremde Notizen unsichtbar');
+select test.verboten($$insert into public.platz_notizen (training_id, text) values ('00000000-0000-0000-0000-000000000002', 'x')$$, 'Notiz in fremdes Training');
+select test.verboten($$delete from public.platz_notizen$$, 'Fremde Notiz löschen');
 select test.gleich((select count(*) from public.uebungen where person is not null), 0, 'Fremde eigene Übungen unsichtbar');
 select test.verboten($$insert into public.trainings (person, datum) select id, '2027-01-06' from public.personen where false$$, 'leer');
 select test.verboten($$insert into public.trainings (datum, team_id) values ('2027-01-06', '00000000-0000-0000-0000-0000000000b1')$$, 'Fremdes Team benutzen');
@@ -108,6 +118,7 @@ insert into public.training_teile (id, training_id, pos, block, minuten, uebung_
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000c1', 1, 'p1', 10, 'frei', 'Notiz bleibt', 'Alt'), ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c1', 2, 'au', 5, null, '', null);
 insert into public.bewertungen (uebung_id, sterne) values ('frei', 4);
 insert into public.verein_zugang (schluessel) values ('fcf_' || repeat('a1', 32));
+insert into public.platz_notizen (training_id, text) values ('00000000-0000-0000-0000-0000000000c1', 'Nur für Cleo');
 select test.verboten($$insert into public.verein_zugang (person, schluessel) select id, 'fcf_' || repeat('b', 64) from auth.users where email = 'ben@test.ch'$$, 'Code für eine andere Person');
 select set_config('request.jwt.claims', '{"client_id": "claude"}', false);
 select test.gleich((select count(*) from public.verein_zugang), 1, 'Der Connector liest den eigenen Code');
@@ -115,6 +126,9 @@ select test.verboten($$delete from public.verein_zugang$$, 'Claude löscht den C
 select test.verboten($$update public.verein_zugang set schluessel = 'fcf_' || repeat('c', 64)$$, 'Claude ändert den Code');
 select test.gleich((select count(*) from public.uebungen), 2, 'Claude sieht die Übungen von Cleo');
 select test.gleich((select count(*) from public.personen), 0, 'Claude sieht keine Personen');
+select test.gleich((select count(*) from public.platz_notizen), 0, 'Claude sieht keine Notizen');
+select test.verboten($$insert into public.platz_notizen (training_id, text) values ('00000000-0000-0000-0000-0000000000c1', 'x')$$, 'Claude schreibt eine Notiz');
+select test.verboten($$delete from public.platz_notizen$$, 'Claude löscht eine Notiz');
 select test.gleich((select count(*) from storage.objects), 0, 'Claude sieht keine Skizzen');
 select test.verboten($$delete from public.trainings$$, 'Claude löscht ein Training');
 select test.verboten($$delete from public.training_teile$$, 'Claude löscht einen Teil');
@@ -146,7 +160,7 @@ reset role;
 create function test.sieht_nichts(was text) returns void language plpgsql as $$
 declare t text;
 begin
-  foreach t in array array['uebungen', 'quellen', 'bewertungen', 'teams', 'trainings', 'training_teile', 'verein_zugang'] loop
+  foreach t in array array['uebungen', 'quellen', 'bewertungen', 'teams', 'trainings', 'training_teile', 'verein_zugang', 'platz_notizen'] loop
     execute format('select test.gleich((select count(*) from public.%I), 0, %L)', t, was || ' ' || t);
   end loop;
   perform test.gleich((select count(*) from storage.objects), 0, was || ' Skizzen');
