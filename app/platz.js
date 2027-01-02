@@ -26,16 +26,17 @@ const wachBleiben = async () => { try { if (live && !live.sperre && document.vis
 document.addEventListener('visibilitychange', wachBleiben);
 function platzEnde() { if (!live) return; clearInterval(live.uhr); live.sperre?.release(); live.ton?.close(); live = null; }
 
-/* Jede Minute ein anderer Skill. «nach» ist die Zeit seit Beginn des Teils in Sekunden, null heisst: Die Zeit läuft noch nicht. */
-function skillFeld(id, x, l) {
-  const folge = skillFolge(id), ab = skillBeginn(id, x), name = el('h2', { class: 'dazu' }), zeit = el('p', { class: 'leise' }), inhalt = el('div'); let jetzt = null, sek = 0;
-  const stelle = (nach, laeuft) => {
-    sek = Math.max(0, nach); const u = folge[(ab + Math.floor(sek / SKILLZEIT) + (l.skillPlus || 0)) % folge.length];
-    zeit.textContent = laeuft ? `Nächster Skill in ${Math.ceil(SKILLZEIT - sek % SKILLZEIT)} Sekunden` : 'Jede Minute ein anderer Skill, sobald die Zeit läuft.';
-    if (u.id === jetzt) return; jetzt = u.id; const q = teilInhalt(leererTeil(id, 0, 'tr', { uebung_id: u.id, minuten: 0 }), true); name.textContent = u.titel; inhalt.replaceChildren(q.feld); skizzenZeigen(q.bilder);
+/* Alle 60 Sekunden der nächste zufällige Skill, auch wenn die Trainingszeit nicht läuft. Ein Klick geht sofort weiter und beginnt die Minute neu. */
+function skillFeld(id, l) {
+  const s = l.skills ||= { folge: skillFolge(), n: 0, seit: 0 }, name = el('h2', { class: 'dazu' }), zeit = el('p', { class: 'leise' }), inhalt = el('div'); let jetzt = null; s.seit = Date.now();
+  const stelle = () => {
+    const um = Math.floor((Date.now() - s.seit) / 1000 / SKILLZEIT); if (um > 0) { s.n += um; s.seit += um * SKILLZEIT * 1000; }
+    zeit.textContent = `Nächster Skill in ${Math.ceil(SKILLZEIT - (Date.now() - s.seit) / 1000)} Sekunden`;
+    const u = s.folge[s.n % s.folge.length]; if (u.id === jetzt) return; jetzt = u.id;
+    const q = teilInhalt(leererTeil(id, 0, 'tr', { uebung_id: u.id, minuten: 0 }), true); name.textContent = u.titel; inhalt.replaceChildren(q.feld); skizzenZeigen(q.bilder);
   };
-  const weiter = el('button', { type: 'button', class: 'zweit', onclick: () => { l.skillPlus = (l.skillPlus || 0) + 1; stelle(sek, !zeit.textContent.startsWith('Jede')); } }, 'Anderer Skill');
-  return { feld: el('section', { class: 'skill', 'aria-label': 'Skill-Vorschlag' }, name, zeit, inhalt, weiter), stelle };
+  const weiter = el('button', { type: 'button', class: 'zweit', onclick: () => { s.n++; s.seit = Date.now(); stelle(); } }, 'Nächster Skill');
+  return { feld: el('section', { class: 'skill', 'aria-label': 'Skill-Vorschlag' }, name, zeit, weiter, inhalt), stelle };
 }
 
 function platz(id) {
@@ -45,7 +46,7 @@ function platz(id) {
   if (live.i >= g.length) live.i = 0;
   const l = live, block = g[l.i], letzter = l.i === g.length - 1;
   l.rest ??= dauer(block);
-  const anzeige = el('div', { class: 'uhr', role: 'timer' }), hinweis = el('p', { class: 'leise', role: 'status' });
+  const anzeige = el('div', { class: 'uhr', role: 'timer' }), uhrzeit = el('strong', { class: 'name' }), hinweis = el('p', { class: 'leise', role: 'status' });
   const gehe = i => { l.i = i; l.folgen = false; l.rest = dauer(g[i]); l.ende = null; l.gemeldet = false; platz(id); scrollTo(0, 0); };
   /* Ein Knopf für alles: starten, anhalten, weiterlaufen. Folgt die Anzeige der Uhrzeit, hält er sie an. */
   const los = el('button', { type: 'button', class: 'riesig', onclick: () => {
@@ -55,11 +56,11 @@ function platz(id) {
   const info = gruppenSchritt(id, l.i), dabei = info ? info.teile : block.map((x, i) => ({ x, kopf: i ? `Dazu: ${nennen(x)}` : '' }));
   const inhalte = dabei.map(q => teilInhalt(q.x, true)), naechster = g[l.i + 1], folgenMoeglich = nachUhr(t, g), schluss = letzter && !t.vorlage && meins(t);
   const paar = t.platz?.gruppen && gruppenPaar(id), j = paar ? paar.indexOf(block[0]) : -1, gruppen = info?.liste.length ? el('ul', { class: 'wer' }, ...info.liste.map(([wer, was]) => el('li', {}, el('strong', {}, `${wer}: `), was))) : j < 0 ? null : el('p', {}, el('strong', {}, j ? 'Gruppen wechseln. ' : 'Zwei Gruppen. '), `Gruppe ${j ? 2 : 1} ist hier, Gruppe ${j ? 1 : 2} bei «${nennen(paar[1 - j])}».`);
-  const skill = mitSkills(block[0]) ? skillFeld(id, block[0], l) : null;
+  const skill = mitSkills(block[0]) ? skillFeld(id, l) : null;
   const segmente = el('div', { class: 'segmente', 'aria-hidden': 'true' }, ...g.map((s, i) => { const e = el('span', { class: i < l.i ? 'war' : i === l.i ? 'jetzt' : '' }); e.style.flexGrow = Math.max(1, dauer(s)); return e; }));
 
   zeige(el('header', { class: 'platzkopf' }, el('a', { class: 'rund', href: t.vorlage ? `#training/${id}` : '#', 'aria-label': 'Platzansicht schliessen' }, icon('zu')), el('strong', {}, `Teil ${l.i + 1} von ${g.length}`), themaKnopf()), segmente,
-    el('div', { class: 'platz' }, el('div', { class: 'platzuhr' }, anzeige, hinweis,
+    el('div', { class: 'platz' }, el('div', { class: 'platzuhr' }, el('div', { class: 'uhren' }, anzeige, el('div', { class: 'uhrzeit' }, el('span', { class: 'leise' }, 'Uhrzeit'), uhrzeit)), hinweis,
       !l.folgen && folgenMoeglich && !folgenMoeglich.fertig ? el('button', { type: 'button', class: 'text', onclick: () => { const p = nachUhr(t, g); l.folgen = true; l.ende = null; l.gemeldet = false; l.i = p?.i ?? 0; l.rest = null; platz(id); } }, 'Der Uhrzeit folgen') : null),
     el('div', { class: 'platzinhalt' }, el('p', { class: 'leise' }, blockName(block[0])), el('h1', { tabindex: '-1' }, info?.titel || teilTitel(block[0]) || blockName(block[0])), gruppen,
       ...inhalte.flatMap((x, i) => [dabei[i].kopf ? el('h2', { class: 'dazu' }, dabei[i].kopf) : null, x.leer ? null : x.feld]), skill?.feld)),
@@ -70,18 +71,17 @@ function platz(id) {
 
   function tick() {
     if (live !== l) return;
+    const jetzt = new Date(); uhrzeit.textContent = uhr(jetzt.getHours() * 60 + jetzt.getMinutes()); skill?.stelle();
     if (l.folgen) {
       const p = nachUhr(t, g);
       if (!p) { l.folgen = false; return platz(id); }
       los.textContent = p.vorher ? 'Jetzt starten' : 'Pause'; los.hidden = !!p.fertig;
-      skill?.stelle(p.rest === undefined ? 0 : dauer(block) - p.rest, p.rest !== undefined && p.i === l.i);
       if (p.vorher) { anzeige.textContent = p.vorher >= 3600 ? `${Math.floor(p.vorher / 3600)}:${minSek(p.vorher % 3600)}` : minSek(p.vorher); hinweis.textContent = `Beginn um ${uhr(beginnMinuten(t))} Uhr`; return; }
       if (p.fertig) { if (!l.gemeldet) { l.gemeldet = true; signal(); } anzeige.textContent = '00:00'; hinweis.textContent = 'Das Training ist zu Ende.'; return; }
       if (p.i !== l.i) { l.i = p.i; l.rest = null; signal(); platz(id); return scrollTo(0, 0); }
       anzeige.textContent = minSek(p.rest); hinweis.textContent = 'Folgt der Uhrzeit, mit Ton beim Wechsel.'; return;
     }
     const rest = l.ende ? (l.ende - Date.now()) / 1000 : l.rest;
-    skill?.stelle(dauer(block) - rest, !!l.ende);
     anzeige.textContent = rest < 0 ? `+${minSek(-rest)}` : minSek(Math.ceil(rest)); anzeige.classList.toggle('meldung', rest < 0);
     los.textContent = l.ende ? 'Pause' : l.rest < dauer(block) ? 'Weiterlaufen' : 'Zeit starten'; hinweis.textContent = '';
     if (rest <= 0 && l.ende && !l.gemeldet) { l.gemeldet = true; signal(); }

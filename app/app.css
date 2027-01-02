@@ -277,8 +277,11 @@ body:has(dialog[open]) { overflow: hidden; }
 .segmente span { flex: 0 1 0; border-radius: 4px; background: var(--linie); }
 .segmente .war { background: var(--leise); }
 .segmente .jetzt { background: var(--akzent); }
-.uhr { font-size: clamp(5.5rem, 38vw, 9rem); line-height: .9; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
+.uhr { font-size: clamp(4.2rem, 25vw, 9rem); line-height: .9; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
 .platzuhr { text-align: center; }
+.uhren { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; }
+.uhrzeit { display: grid; }
+.uhrzeit .name { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .platzuhr p { margin: 6px 0 0; min-height: 1.4em; }
 .platzinhalt { margin-top: 10px; font-size: 1.15rem; }
 .platzinhalt > .leise { margin: 0; font-weight: 600; }
@@ -298,7 +301,7 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
   .platz { display: grid; grid-template-columns: 2fr 3fr; gap: 24px; align-items: start; }
   .platzuhr { position: sticky; top: 12px; }
   .platzinhalt { margin: 0; }
-  .uhr { font-size: clamp(5rem, 14vw, 11rem); }
+  .uhr { font-size: clamp(4rem, 8.5vw, 8rem); }
 }
 @media (orientation: landscape) and (max-height: 31rem) { .ort-platz .fuss { grid-template-columns: 1fr 1fr; align-items: center; padding-top: 6px; } .ort-platz .fuss :is(.riesig, .viereck) { min-height: 52px; } }
 /* Planen am Computer: links das Blatt mit dem Rückblick, rechts die passenden Übungen. */
