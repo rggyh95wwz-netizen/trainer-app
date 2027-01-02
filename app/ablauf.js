@@ -52,19 +52,19 @@ const tauschText = G => { const fest = G.gruppen.find(q => q.bleibt), paare = G.
 const gegen = p => `${Math.ceil(p / 2)} gegen ${Math.floor(p / 2)}`, trainerText = l => l.length ? `Trainer ${l.join(' und ')}` : 'ohne eigenen Trainer';
 /* Das Goalietraining dauert bis zur nächsten Goaliegruppe oder bis zum Schlussspiel: [{ x, von, bis }]. */
 function goalieZeiten(id, G) { const l = schritte(id).slice(0, G.schluss).flatMap((s, i) => s.filter(x => x.block === 'go').slice(0, 1).map(x => ({ x, von: i }))); l.forEach((q, i) => { q.bis = l[i + 1]?.von ?? G.schluss; }); return l; }
-/* Was in einem Schritt für Gruppen, Felder und Goalies gilt: { titel, liste, teile }. «teile» sind die Übungen, die gleichzeitig laufen, mit Überschrift. */
+/* Was in einem Schritt für Gruppen, Felder und Goalies gilt: { titel, liste, teile }. «liste» ist [wer, was, kurz], «teile» sind die Übungen, die gleichzeitig laufen, mit Marke. */
 function gruppenSchritt(id, i) {
   const G = gruppenPlan(id); if (!G) return null;
-  const s = schritte(id)[i], runde = G.lernen.indexOf(i), liste = [], ohne = s.filter(x => x.block !== 'go'); let teile = ohne.map((x, n) => ({ x, kopf: n ? `Dazu: ${nennen(x)}` : '' })), titel = '';
-  const name = q => G.n > 1 ? `Gruppe ${q.name}, ${q.personen} Kinder` : 'Alle zusammen';
-  if (i === G.spiel) for (const q of G.gruppen) liste.push([name(q), `Trainer ${q.trainer[0]}`]);
+  const s = schritte(id)[i], runde = G.lernen.indexOf(i), liste = [], ohne = s.filter(x => x.block !== 'go'); let teile = ohne.map((x, n) => ({ x, marke: n ? 'Dazu' : '' })), titel = '';
+  const name = q => G.n > 1 ? `Gruppe ${q.name}, ${q.personen} Kinder` : 'Alle zusammen', kurz = (q, tr, nr) => ({ oben: [name(q), `${q.name} · ${q.personen}`], unten: [`Trainer ${tr}${nr ? `, Übung ${nr}` : ''}`, `T${tr}${nr ? ` · Ü${nr}` : ''}`] });
+  if (i === G.spiel) for (const q of G.gruppen) liste.push([name(q), `Trainer ${q.trainer[0]}`, kurz(q, q.trainer[0])]);
   if (runde >= 0) {
     if (runde && G.n > 1) liste.push(['Wechsel', tauschText(G)]);
-    for (const q of G.gruppen) { const nr = uebungNr(G, q, runde), x = G.uebungen[nr - 1]; liste.push([name(q), `Trainer ${q.trainer[runde + 1]}, Übung ${nr}${teilTitel(x) ? `: ${teilTitel(x)}` : ''}`]); }
-    if (G.n > 1) { titel = `Spielen lernen, Runde ${runde + 1}`; teile = [...G.uebungen.map((x, n) => ({ x, kopf: `Übung ${n + 1}, ${trainerText(G.gruppen.filter(q => uebungNr(G, q, runde) === n + 1).map(q => q.trainer[runde + 1]).sort())}: ${teilTitel(x) || 'noch offen'}` })), ...teile.slice(1)]; }
+    for (const q of G.gruppen) { const nr = uebungNr(G, q, runde), x = G.uebungen[nr - 1]; liste.push([name(q), `Trainer ${q.trainer[runde + 1]}, Übung ${nr}${teilTitel(x) ? `: ${teilTitel(x)}` : ''}`, kurz(q, q.trainer[runde + 1], nr)]); }
+    if (G.n > 1) { titel = `Spielen lernen, Runde ${runde + 1}`; teile = [...G.uebungen.map((x, n) => ({ x, marke: `Übung ${n + 1}, ${trainerText(G.gruppen.filter(q => uebungNr(G, q, runde) === n + 1).map(q => q.trainer[runde + 1]).sort())}` })), ...teile.slice(1)]; }
   }
-  if (i === G.schluss) G.felder.forEach((f, n) => liste.push([G.felder.length > 1 ? `Feld ${n + 1}` : 'Ein Feld', `${gegen(f.p)}, ${trainerText(f.trainer)}`]));
-  const go = goalieZeiten(id, G).find(q => q.von <= i && i < q.bis); if (go) { liste.push([teilTitel(go.x) || 'Goalies', 'beim Goalietrainer']); if (go.von === i && hatInhalt(go.x)) teile.push({ x: go.x, kopf: nennen(go.x) }); }
+  if (i === G.schluss) G.felder.forEach((f, n) => liste.push([G.felder.length > 1 ? `Feld ${n + 1}` : 'Ein Feld', `${gegen(f.p)}, ${trainerText(f.trainer)}`, { oben: Array(2).fill(G.felder.length > 1 ? `Feld ${n + 1}` : 'Ein Feld'), unten: Array(2).fill(`${gegen(f.p)}, ${trainerText(f.trainer)}`) }]));
+  const go = goalieZeiten(id, G).find(q => q.von <= i && i < q.bis); if (go) { liste.push([teilTitel(go.x) || 'Goalies', 'beim Goalietrainer']); if (go.von === i && hatInhalt(go.x)) teile.push({ x: go.x, marke: 'Goalies' }); }
   return { titel, liste, teile };
 }
 /* Trainings aus einer früheren Version angleichen: Das freie Spiel ist ein Teil statt zwei, Skills stehen nicht mehr fest im Training, und es gibt nur Übung 1 und 2. */
