@@ -314,7 +314,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.getByRole('button', { name: 'Woche zurück' }).click(); await s.getByRole('heading', { name: 'Dezember 2026' }).waitFor(); await s.getByRole('button', { name: 'Heute' }).click(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor();
     await s.getByRole('button', { name: 'Donnerstag, 7. Januar' }).click(); await s.getByRole('button', { name: 'Training planen' }).click(); await s.locator('.stand').waitFor(); assert.equal(db.trainings.at(-1).datum, '2027-01-07', 'neues Training am gewählten Tag');
     await s.getByRole('link', { name: 'Trainings' }).click(); await s.getByRole('button', { name: 'Donnerstag, 7. Januar, 1 Training' }).and(s.locator('[aria-pressed=true]')).waitFor(); await s.getByText('7 Übungen fehlen').waitFor();
-    const thema = () => s.evaluate(() => document.documentElement.dataset.thema); assert.equal(await thema(), 'hell'); await s.getByRole('button', { name: 'Hell oder dunkel' }).click(); assert.equal(await thema(), 'dunkel'); await bild(s, 'start-dunkel');
+    const thema = () => s.evaluate(() => document.documentElement.dataset.thema); assert.equal(await thema(), 'hell'); await s.getByRole('link', { name: 'Mehr', exact: true }).click(); await s.getByRole('button', { name: 'Hell oder dunkel' }).click(); assert.equal(await thema(), 'dunkel'); await s.getByRole('link', { name: 'Trainings', exact: true }).click(); await s.locator('.ort-start .woche').waitFor(); await bild(s, 'start-dunkel');
     await s.reload(); await s.getByRole('heading', { name: 'Umschalten' }).waitFor(); assert.equal(await thema(), 'dunkel', 'Wahl bleibt');
     await s.getByRole('link', { name: 'Alle Trainings' }).click(); await s.getByRole('heading', { name: 'Vergangen' }).waitFor();
   });
@@ -596,6 +596,12 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     await s.evaluate(() => { document.querySelector('#ansicht').firstElementChild.dataset.alt = '1'; }); await zurueck();
     assert.equal(await s.locator('[data-alt]').count(), 1, 'Ohne Änderung bleibt die Seite stehen');
     db.trainings.find(t => t.id === 't1').titel = 'Vom Computer'; await zurueck(); await s.getByRole('heading', { name: 'Vom Computer' }).waitFor();
+    /* Von Hand: Knopf oben, am Handy nach unten ziehen. */
+    db.trainings.find(t => t.id === 't1').titel = 'Mit Knopf'; await s.getByRole('button', { name: 'Daten neu laden' }).click(); await s.getByRole('heading', { name: 'Mit Knopf' }).waitFor(); await s.getByText('Alles aktuell').waitFor(); await bild(s, 'laden'); await s.clock.runFor(2000); assert.equal(await s.locator('#laden').isVisible(), false);
+    const ziehen = weit => s.evaluate(w => { const z = document.querySelector('#ansicht'), sende = (art, y) => { const e = new Event(art, { bubbles: true }); e.touches = art === 'touchend' ? [] : [{ clientX: 100, clientY: y }]; z.dispatchEvent(e); }; sende('touchstart', 200); sende('touchmove', 200 + w / 2); sende('touchmove', 200 + w); const text = document.querySelector('#laden').textContent; sende('touchend'); return text; }, weit);
+    db.trainings.find(t => t.id === 't1').titel = 'Gezogen'; assert.equal(await ziehen(50), 'Weiter ziehen'); await s.waitForTimeout(200); await s.getByRole('heading', { name: 'Mit Knopf' }).waitFor();
+    assert.equal(await ziehen(120), 'Loslassen zum Laden'); await s.getByRole('heading', { name: 'Gezogen' }).waitFor();
+    s.ohneNetz = true; await s.getByRole('button', { name: 'Daten neu laden' }).click(); await s.getByText('Keine Verbindung.').waitFor(); await s.getByRole('heading', { name: 'Gezogen' }).waitFor(); s.ohneNetz = false;
   });
   const heute = plan(), d = new Date(); delete heute.uhr; heute.trainings[0].datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; heute.trainings[0].beginn = null;
   await lauf('Ohne Netz öffnen, beim Abmelden alles löschen', { ...heute, huelle: true }, async s => {
