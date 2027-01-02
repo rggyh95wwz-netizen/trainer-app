@@ -60,7 +60,7 @@ function platzKarte(x, { marke = '', stufe = 'h2', unten = null, name = '' } = {
   const knoepfe = [nurLink ? video : video && vorne ? el('button', { type: 'button', class: 'zweit', onclick: () => platzBlatt(titel, videoFeld(u)) }, 'Video') : null, mehr().length ? el('button', { type: 'button', class: 'zweit', onclick: () => platzBlatt(titel, ...mehr()) }, 'Ablauf und mehr') : null].filter(Boolean);
   const node = el(name ? 'section' : 'article', { class: 'platzkarte', 'aria-label': name || titel }, vorne ? el('div', { class: 'kartenbild' }, vorne) : video && !nurLink ? video : null,
     el('div', { class: 'kartentext' }, marke ? el('p', { class: 'leise marke' }, marke) : null, el(stufe, { class: 'kartentitel', tabindex: stufe === 'h1' ? '-1' : null }, titel), x.notiz ? el('p', { class: 'platznotiz' }, x.notiz) : null,
-      alle.length ? el('ul', { class: 'merk' }, ...alle.slice(0, 3).map(z => el('li', {}, z))) : ablauf ? el('p', { class: 'kurztext' }, ablauf) : null, x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null, knoepfe.length ? el('div', { class: 'kartenknoepfe' }, ...knoepfe) : null, unten));
+      alle.length ? el('ul', { class: 'merk' }, ...alle.slice(0, 3).map(z => el('li', {}, z))) : ablauf ? el('p', { class: 'kurztext' }, ablauf) : null, x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null, basisZeile(x, u), knoepfe.length ? el('div', { class: 'kartenknoepfe' }, ...knoepfe) : null, unten));
   return { node, bilder: vorne ? [vorne] : [], leer: !(u || alle.length || ablauf || x.notiz || x.material) };
 }
 

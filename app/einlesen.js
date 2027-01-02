@@ -10,7 +10,7 @@
    doppelt: { 'alte id': ['id 1', 'id 2'] }: Die Übung wird aufgeteilt, im Training steht danach jede einzeln.
    doppelt: { 'alte id': 'neue id' }: Der doppelte Eintrag kommt weg. In Trainings bleibt sein Titel stehen. Trainings, Sterne, Favoriten und Notiz des Inhabers ziehen zur neuen Übung um. Die von anderen Personen nicht: nur brauchen, solange niemand sonst dabei ist.
    Sonst bleibt unverändert, was es schon gibt. Nach einem Abbruch darf man dieselbe Datei nochmals einlesen. */
-const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt'];
+const SPALTEN = ['id', 'quelle', 'titel', 'teil', 'fokus', 'gruppe', 'typ', 'spielphase', 'feld', 'beschreibung', 'organisation', 'coaching', 'variationen', 'skizzen', 'video', 'gesperrt', 'aufstellung', 'gruppe_a', 'gruppe_b'];
 
 async function vorhandeneSkizzen() {
   const da = new Set();
@@ -146,7 +146,7 @@ function mehrZeigen() {
   const datei = el('input', { id: 'datei', type: 'file', accept: '.json,application/json' });
   const knopf = el('button', { type: 'submit' }, 'Einlesen');
   const inhaber = bib.ich.rolle === 'inhaber';
-  zeige(kopf('Mehr'), teamsFeld(),
+  zeige(kopf('Mehr'), bib.uebungen.some(u => istGrundsatz(u) || istPrinzip(u)) ? el('a', { class: 'karte einfach', href: '#grundsaetze' }, icon('herz'), el('span', { class: 'text' }, el('strong', {}, 'Grundsätze'), el('span', { class: 'leise' }, 'Wie wir spielen, trainieren und verteidigen')), icon('rechts')) : null, teamsFeld(),
     inhaber && bib.quellen.size ? el('section', { class: 'kasten' }, el('h2', {}, 'Quellen sperren'),
       el('p', { class: 'leise' }, 'Gesperrte Quellen siehst nur du. Das zählt, sobald du jemanden einlädst.'),
       ...[...bib.quellen.values()].map(q => schalter(q.name, q.gesperrt, async an => {

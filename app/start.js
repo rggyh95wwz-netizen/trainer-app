@@ -17,7 +17,7 @@ function tagesKarte(t) {
   const b = beginnMinuten(t), m = summe(t.id), vorbei = t.datum < heuteTag();
   return el('section', { class: 'tageskarte' },
     el('div', {}, el('p', { class: 'leise' }, [b === null ? `${m} Min.` : `${uhr(b)} bis ${uhr(b + m)}`, teamName(t), t.anzahl ? `${t.anzahl} Personen` : ''].filter(Boolean).join(' · ')), el('h2', { class: 'gross' }, t.titel || 'Training')),
-    ablaufBalken(t.id), anmeldungListe(anmeldungZu(t)), claudeHinweis(t, () => startSeite()),
+    ablaufBalken(t.id), grundsatzZeile(t), anmeldungListe(anmeldungZu(t)), claudeHinweis(t, () => startSeite()),
     el('a', { class: 'knopf voll riesig', href: `#${vorbei ? 'rueckblick' : 'platz'}/${t.id}` }, vorbei ? 'Rückblick' : 'Auf den Platz'),
     el('div', { class: 'paar' },
       darfAendern() ? el('a', { class: 'knopf', href: `#planen/${t.id}` }, 'Ändern') : null,

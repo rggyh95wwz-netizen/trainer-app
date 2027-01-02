@@ -2,10 +2,11 @@
 /* Was passt in welchen Teil? Jede Übung bekommt eine Art, jeder Teil nimmt nur bestimmte Arten. Dazu zählen Alter, Gruppengrösse und was das Team zuletzt gemacht hat.
    Die Art wird aus Teil, Gruppe, Typ und Spielerzahl der Übung gelesen, nicht gespeichert. */
 const ARTEN = { fang: 'Fangspiele', ball: 'Ballgefühl', vielseitig: 'Vielseitigkeit', lernen: 'Spielen lernen', duell: '1 gegen 1', ueberzahl: 'Überzahl', spiel: 'Kleine Spiele', match: 'Match und Turnier',
-  torschuss: 'Torschuss', technik: 'Technik', warm: 'Aufwärmen', aktiv: 'Aktivierung', explosiv: 'Explosivität', kraft: 'Kraft und Stabilität', kopf: 'Kopfball', team: 'Team und Kopf', ausklang: 'Ausklang', skill: 'Ballhandling/Skills' };
+  torschuss: 'Torschuss', technik: 'Technik', warm: 'Aufwärmen', aktiv: 'Aktivierung', explosiv: 'Explosivität', kraft: 'Kraft und Stabilität', kopf: 'Kopfball', team: 'Team und Kopf', ausklang: 'Ausklang', skill: 'Ballhandling/Skills', prinzip: 'Prinzip' };
 const paare = u => [u.titel, ...(u.varianten || []).map(v => v.spieler)].flatMap(t => groessen(t || '')).map(g => g.split(' gegen ').map(Number));
 function artVon(u) {
   const ort = `${u.gruppe || ''} ${u.typ || ''}`, text = `${u.titel} ${ort}`, z = paare(u);
+  if (istGrundsatz(u) || istPrinzip(u)) return 'prinzip';
   if (istSkill(u)) return 'skill';
   if (/Big 4|Körperstabilität/.test(ort)) return 'kraft';
   if (/Kopfb[aä]ll/i.test(text)) return 'kopf';
@@ -59,7 +60,7 @@ const angabeFuer = (u, p, schluss) => { const v = schluss && u.varianten?.length
 function passende(x) {
   const t = trainingVon(x.training_id), arten = artenFuer(x), p = personenFuer(x), vor = zuletztKarte(t), hier = new Set(teileVon(t.id).filter(y => y !== x).map(y => y.uebung_id)), liste = [];
   for (const u of bib.uebungen) {
-    const art = artVon(u), i = arten.indexOf(art); if (i < 0 || !passtAlter(u, art, t)) continue;
+    const art = artVon(u), box = x.block === 'fv' && /^Battlebox/.test(u.titel), i = box ? -2 : arten.indexOf(art); if (i < 0 && !box || !passtAlter(u, art, t)) continue;
     if (['fv', 'fs'].includes(x.block) && paare(u).length && !paare(u).some(([a, b]) => a <= 3 && b <= 3)) continue;
     /* Ein ganzer Spielblock hat mehrere Felder, das passt nur in einen langen Teil. Am Schluss spielen viele zusammen. */
     if (/^Spielblock/.test(u.titel) && !['sb', 'h1', 'h2'].includes(x.block) || letztesSpiel(x) && art === 'spiel' && paare(u).length && !paare(u).some(([a]) => a >= 4)) continue;

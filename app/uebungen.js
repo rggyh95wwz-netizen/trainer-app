@@ -52,6 +52,7 @@ function treffer() {
   const punkte = ({ titel, text }) => !satz ? 1 : hat(titel, satz) ? 4 : woerter.every(w => hat(titel, w)) ? 3 : hat(text, satz) ? 2 : woerter.every(w => hat(text, w)) ? 1 : 0;
   const liste = [], x = filter.passt && bib.roh.teile.find(y => y.id === filter.passt), vor = x && filter.zeit ? zuletztKarte(trainingVon(x.training_id)) : null, nur = x ? new Map(passende(x).map((z, i, l) => [z.u.id, { art: z.art, s: l.length - i }])) : null;
   for (const u of bib.uebungen) {
+    if (istGrundsatz(u)) continue;
     if (nur && (!nur.has(u.id) || filter.art && nur.get(u.id).art !== filter.art || vor && !zeitPasst(filter.zeit, vor.get(u.id)))) continue;
     if (filter.teil && u.teil !== filter.teil || filter.fokus && u.fokus !== filter.fokus || filter.quelle && u.quelle !== filter.quelle) continue;
     const v = videoArt(u); if (filter.video && (filter.video === 'mit' ? !v : filter.video === 'ohne' ? v : v !== filter.video)) continue;
@@ -186,7 +187,7 @@ function uebungZeigen(id, auswahl) {
     el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')), zuletztFeld(u),
     ...(v ? [lauf.length ? el('div', { class: 'skizzen' }, ...lauf) : null, wandel] : [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u, !auswahl && darfUebung(u))]),
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
-    absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen), auswahl ? null : notizenZurUebung(u), kommentarFeld(u),
+    absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), basisFeld(u), absatz('Variationen', u.variationen), auswahl ? null : notizenZurUebung(u), kommentarFeld(u),
     auswahl ? null : wertungsfeld(u), auswahl ? null : aendernFeld(u), auswahl ? null : sperrfeld(u));
   skizzenZeigen([...lauf, ...bilder]); $('#ansicht h1').focus({ preventScroll: true });
 }
