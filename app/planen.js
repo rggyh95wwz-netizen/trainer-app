@@ -87,7 +87,7 @@ function planenOderWaehlen(id, teilId, uebungId) {
   const x = teilId && bib.roh.teile.find(y => y.id === teilId && y.training_id === id);
   if (!x || !darfAendern() || !meins(trainingVon(id))) return planen(id);
   bauFuer(id).an = teilId;
-  const liste = `#planen/${id}/${teilId}`;
+  const liste = `#planen/${id}/${teilId}`; if (passtTeil !== x) passendWaehlen(x);
   if (!uebungId) return breit.matches ? planen(id) : listeZeigen({ zurueck: `#planen/${id}`, wohin: `${liste}/` });
   if (uebungId === x.uebung_id) return uebungZeigen(uebungId, { zurueck: `#planen/${id}`, name: 'Training', titel: x.titel });
   uebungZeigen(uebungId, { zurueck: liste, personen: trainingVon(id).anzahl, nehmen: titel => { setzeUebung(x, uebungId, titel); filter = { ...LEER }; location.hash = `planen/${id}`; } });
@@ -136,7 +136,7 @@ function planen(id) {
     const sicht = teileSichtbar(id), y = sicht[sicht.indexOf(x) + um], l = teileVon(id), i = l.indexOf(x), j = l.indexOf(y); if (!y) return;
     standMerken(id); [l[i], l[j]] = [l[j], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter').focus({ preventScroll: true });
   };
-  const waehle = x => { b.an = x.id; const teil = BLOECKE[x.block]?.teil, fokus = BLOECKE[x.block]?.fokus; filter = { ...LEER, teil: teil && bib.uebungen.some(q => q.teil === teil) ? teil : '' }; if (filter.teil && fokus && bib.uebungen.some(q => q.teil === teil && q.fokus === fokus)) filter.fokus = fokus; gezeigt = SEITE; };
+  const waehle = x => { b.an = x.id; passendWaehlen(x); };
 
   /* Nur Zahlen und Texte, damit man beim Tippen nichts verliert. */
   function auffrischenTexte() {

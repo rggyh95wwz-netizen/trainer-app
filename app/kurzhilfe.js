@@ -8,11 +8,11 @@ const passtSchlecht = (A, p) => !!A && (A.knapp || A.rest * 4 > p);
 
 /* Ähnliche Übungen aus demselben Bereich, die besten zuerst. */
 function aehnliche(x, p, ohne) {
-  const u = uebungVon(x), teil = u?.teil || BLOECKE[x.block]?.teil, punkte = q => {
+  const u = uebungVon(x), arten = artenFuer(x), t = trainingVon(x.training_id), nur = passende(x).length > 0, teil = u?.teil || BLOECKE[x.block]?.teil, punkte = q => {
     const A = aufteilen(tafelAngabe(q), p), w = wertung(q.id);
     return (u && q.gruppe && q.gruppe === u.gruppe ? 3 : 0) + (u && q.fokus === u.fokus ? 2 : 0) + (w.sterne || 0) + (w.favorit_kinder || w.favorit_jugend ? 2 : 0) + (A ? passtSchlecht(A, p) ? -9 : 2 - A.rest / p * 4 : 0);
   };
-  return bib.uebungen.filter(q => q.teil === teil && !ohne.has(q.id)).map(q => [punkte(q), q]).sort((a, b) => b[0] - a[0] || a[1].titel.localeCompare(b[1].titel, 'de')).map(z => z[1]);
+  return bib.uebungen.filter(q => (nur ? arten.includes(artVon(q)) && passtAlter(q, artVon(q), t) : q.teil === teil) && !ohne.has(q.id)).map(q => [punkte(q), q]).sort((a, b) => b[0] - a[0] || a[1].titel.localeCompare(b[1].titel, 'de')).map(z => z[1]);
 }
 const statt = (x, q) => [`Statt ${nennen(x)}`, q.titel];
 const einsetzen = (x, q) => aendere('training_teile', x, { uebung_id: q.id, titel: '', organisation: null, beschreibung: null, coaching: null, variationen: null });

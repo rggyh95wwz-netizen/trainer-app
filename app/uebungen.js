@@ -3,7 +3,7 @@
 const TEILE = { ein: 'Einleitung', p1: 'Aufwärmen', p2: 'Aktivierung', p3: 'Explosivität', sf: 'Spielform', ue: 'Übung', spiel: 'Spiel', aus: 'Ausklang' };
 const FOKUS = { TE: 'Technik', TA: 'Taktik', PE: 'Persönlichkeit', AT: 'Athletik' };
 const SEITE = 30;
-const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '', video: '', spieler: '' };
+const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '', video: '', spieler: '', passt: '', art: '' };
 let bib;   // siehe datenSetzen()
 let filter = { ...LEER }, gezeigt = SEITE;
 
@@ -49,8 +49,9 @@ function treffer() {
   /* Zahlen nur am Wortanfang suchen, sonst findet «1 gegen 1» auch «11 gegen 11». */
   const hat = (text, w) => text.includes(/^\d/.test(w) ? ` ${w}` : w);
   const punkte = ({ titel, text }) => !satz ? 1 : hat(titel, satz) ? 4 : woerter.every(w => hat(titel, w)) ? 3 : hat(text, satz) ? 2 : woerter.every(w => hat(text, w)) ? 1 : 0;
-  const liste = [];
+  const liste = [], x = filter.passt && bib.roh.teile.find(y => y.id === filter.passt), nur = x ? new Map(passende(x).map((z, i, l) => [z.u.id, { art: z.art, s: l.length - i }])) : null;
   for (const u of bib.uebungen) {
+    if (nur && (!nur.has(u.id) || filter.art && nur.get(u.id).art !== filter.art)) continue;
     if (filter.teil && u.teil !== filter.teil || filter.fokus && u.fokus !== filter.fokus || filter.quelle && u.quelle !== filter.quelle) continue;
     const v = videoArt(u); if (filter.video && (filter.video === 'mit' ? !v : filter.video === 'ohne' ? v : v !== filter.video)) continue;
     if (filter.spieler && !spielerzahlen(u).has(filter.spieler)) continue;
@@ -58,9 +59,9 @@ function treffer() {
     if (filter.nur === 'eigene' && !u.person) continue;
     if (filter.nur === 'kinder' && !w.favorit_kinder || filter.nur === 'jugend' && !w.favorit_jugend || filter.nur === 'bewertet' && !w.sterne) continue;
     const p = punkte(bib.such.get(u.id));
-    if (p) liste.push({ u, p, s: filter.nur === 'bewertet' ? w.sterne : 0 });
+    if (p) liste.push({ u, p, s: filter.nur === 'bewertet' ? w.sterne : 0, r: nur?.get(u.id).s || 0 });
   }
-  return liste.sort((a, b) => b.s - a.s || b.p - a.p).map(x => x.u);
+  return liste.sort((a, b) => b.s - a.s || b.p - a.p || b.r - a.r).map(x => x.u);
 }
 
 /* Skizzen liegen im privaten Speicher. Jeder Link gilt 12 Stunden und wird im Speicher der Seite gemerkt. */
@@ -92,7 +93,7 @@ function karte(u, auswahl) {
   const art = videoArt(u), zeichen = art && el('span', { class: 'videozeichen' }, icon('spielen'), art === 'clip' ? 'Clip' : art === 'app' ? 'Video' : videoId(u.video) ? 'YouTube' : 'Link');
   const inhalt = [el('span', { class: 'bild' }, bild || el('span', { class: 'ohne' }, 'Ohne Skizze'), zeichen || null),
     el('span', { class: 'text' }, el('strong', {}, u.titel),
-      el('span', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u)].filter(Boolean).join(' · ')),
+      el('span', { class: 'leise' }, [filter.passt ? ARTEN[artVon(u)] : TEILE[u.teil], FOKUS[u.fokus], quellenname(u)].filter(Boolean).join(' · ')),
       w.sterne ? el('span', { class: 'sterne', role: 'img', 'aria-label': `${w.sterne} von 5 Sternen` }, '★'.repeat(w.sterne)) : null,
       marken.length ? el('span', { class: 'marken' }, ...marken.map(m => el('span', {}, m))) : null)];
   return el('li', {}, auswahl?.nehmen ? el('button', { type: 'button', class: 'karte bildkarte', onclick: () => auswahl.nehmen(u) }, ...inhalt)
@@ -116,16 +117,16 @@ function skizzenwand(auswahl, alleVon) {
 
 /* Suche, Filter und Treffer. Steht auf der Seite «Übungen», beim Auswählen und am Computer neben dem Training. */
 function uebungsFeld(auswahl) {
-  const anzahl = el('p', { class: 'leise', role: 'status' }), ul = el('ul', { class: 'wand' }), wand = el('div'), mehr = el('button', { type: 'button', class: 'zweit' }, 'Mehr anzeigen');
-  let gefunden = [], warten;
+  const anzahl = el('p', { class: 'leise', role: 'status' }), ul = el('ul', { class: 'wand' }), wand = el('div'), passt = el('div'), mehr = el('button', { type: 'button', class: 'zweit' }, 'Mehr anzeigen');
+  let gefunden = [], warten; if (!auswahl) { filter.passt = filter.art = ''; passtTeil = null; }
   const anhaengen = (von, bis) => {
     const neu = gefunden.slice(von, bis).map(u => karte(u, auswahl));
     ul.append(...neu); mehr.hidden = gefunden.length <= bis;
     skizzenZeigen(neu.flatMap(k => [...k.querySelectorAll('img')]));
   };
   const suchen = () => {
-    const aktiv = Object.values(filter).some(Boolean); leeren.hidden = !aktiv; ul.replaceChildren(); wand.replaceChildren();
-    gefunden = treffer(); anzahl.textContent = gefunden.length ? `${gefunden.length} ${gefunden.length === 1 ? 'Übung' : 'Übungen'}` : 'Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.';
+    const aktiv = Object.values(filter).some(Boolean); leeren.hidden = !Object.entries(filter).some(([k, v]) => v && !['passt', 'art'].includes(k)); ul.replaceChildren(); wand.replaceChildren(); passt.replaceChildren((auswahl && passendKnoepfe(setze)) || '');
+    gefunden = treffer(); anzahl.textContent = gefunden.length ? `${gefunden.length} ${gefunden.length === 1 ? 'Übung' : 'Übungen'}` : filter.passt ? 'Nichts Passendes gefunden. Tippe auf «Alle Übungen».' : 'Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.';
     if (aktiv) return anhaengen(0, gezeigt);
     mehr.hidden = true; wand.append(...skizzenwand(auswahl, setze)); skizzenZeigen([...wand.querySelectorAll('img')]);
   };
@@ -140,9 +141,9 @@ function uebungsFeld(auswahl) {
   const [teile, foki, quellen] = [gibt('teil'), gibt('fokus'), gibt('quelle')];
   const zaehler = {}; for (const u of bib.uebungen) for (const z of spielerzahlen(u)) zaehler[z] = (zaehler[z] || 0) + 1;
   const zahlen = Object.keys(zaehler).filter(z => zaehler[z] > 2 || z === filter.spieler).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
-  const leeren = el('button', { type: 'button', class: 'text', onclick: () => { filter = { ...LEER }; plaetze.delete(location.hash); setze({}); } }, 'Suche und Filter leeren');
+  const leeren = el('button', { type: 'button', class: 'text', onclick: () => { filter = { ...LEER, passt: filter.passt }; plaetze.delete(location.hash); setze({}); } }, 'Suche und Filter leeren');
   mehr.onclick = () => { const von = gezeigt; gezeigt += SEITE; anhaengen(von, gezeigt); ul.children[von]?.firstChild.focus({ preventScroll: true }); };
-  const node = el('div', { class: 'uebungsfeld' },
+  const node = el('div', { class: 'uebungsfeld' }, passt,
     el('form', { class: 'suche', role: 'search', onsubmit: e => { e.preventDefault(); feld.blur(); } }, el('label', { for: 'suche', class: 'nurvorlesen' }, 'Suchen'), feld,
       el('details', { class: 'filterfeld', open: ['teil', 'fokus', 'quelle', 'nur', 'video', 'spieler'].some(k => filter[k]) }, el('summary', {}, 'Filter'), el('div', { class: 'filter' },
         wahl('teil', 'Teil', Object.entries(TEILE).filter(([k]) => teile.has(k))),
