@@ -13,7 +13,7 @@ function el(name, attribute = {}, ...kinder) {
 }
 /* Zeichen aus einfachen Strichen. Gezeichnet, nicht als Text, damit sie überall gleich aussehen. */
 const ZEICHEN = { links: 'M15 5l-7 7 7 7', rechts: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18', hoch: 'M12 19V5M6 11l6-6 6 6', runter: 'M12 5v14M6 13l6 6 6-6', plus: 'M12 5v14M5 12h14', spielen: 'M8 5l11 7-11 7z', minus: 'M5 12h14', haken: 'M5 12l5 5 9-10',
-  kalender: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', feld: 'M3 5h18v14H3zM12 5v14M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', mehr: 'M5 7h14M5 12h14M5 17h14', sonne: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', zurueck: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2' };
+  pause: 'M9 6v12M15 6v12', kalender: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4', feld: 'M3 5h18v14H3zM12 5v14M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', mehr: 'M5 7h14M5 12h14M5 17h14', sonne: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', zurueck: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2' };
 function icon(name) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ZEICHEN[name]); s.append(p); return s;

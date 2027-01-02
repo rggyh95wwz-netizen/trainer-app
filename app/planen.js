@@ -141,12 +141,14 @@ function planen(id) {
   const total = el('p', { class: 'total', role: 'status' }), teile = gross ? el('tbody') : el('div', { class: 'zeitachse' }), kurz = el('div', { class: 'vorschlaege' }), sagt = el('p', { class: 'sagt', role: 'status' }), zurueck = el('div', { class: 'vorschlaege' });
   const status = el('p', { role: 'status', class: 'meldung' }), stand = el('div', { class: 'stand', role: 'status' }), fuss = el('div', { class: 'reihe' });
   let karte = zuletztKarte(t);
+  /* Das Goalietraining läuft separat und braucht hier keine Zeile, ausser jemand hat etwas eingetragen. */
+  const zeilen = () => teileSichtbar(id).filter(x => x.block !== 'go' || hatInhalt(x));
 
   const ordnen = liste => { liste.forEach((x, i) => { if (x.pos !== i + 1) aendere('training_teile', x, { pos: i + 1 }); }); };
   const zeileVon = x => teile.querySelector(`[data-teil="${x.id}"]`), knopfIn = (x, k) => (gross && k !== 'kopf' ? werkbank : zeileVon(x))?.querySelector(`[data-k="${k}"]`);
   const ansKopf = x => { const k = knopfIn(x, 'kopf'); k?.focus({ preventScroll: true }); k?.scrollIntoView({ block: 'nearest' }); };
   const schieben = (x, um) => {
-    const sicht = teileSichtbar(id), y = sicht[sicht.indexOf(x) + um], l = teileVon(id), i = l.indexOf(x), j = l.indexOf(y); if (!y) return;
+    const sicht = zeilen(), y = sicht[sicht.indexOf(x) + um], l = teileVon(id), i = l.indexOf(x), j = l.indexOf(y); if (!y) return;
     standMerken(id); [l[i], l[j]] = [l[j], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter')?.focus({ preventScroll: true });
   };
   const waehle = x => { b.an = x.id; passendWaehlen(x); };
@@ -236,7 +238,7 @@ function planen(id) {
   const tabellenZeile = x => el('tr', { class: 'zeitzeile', 'data-teil': x.id }, el('th', { scope: 'row' }, zaehlt(x) ? el('strong', {}, teilName(x)) : null, el('span', { class: 'von' })),
     ...rueck.spalten.map(s => { const a = s.von.get(x.id), k = a && teilTitel(a), oft = k && rueck.oft.some(([n]) => n === k); return el('td', { class: a ? oft ? 'war oft' : 'war' : null }, k || null); }), el('td', { class: 'jetzt' }, el('div', { class: klassen(x) }, teilKnopf(x))));
   function malen() {
-    karte = zuletztKarte(t); const sicht = teileSichtbar(id);
+    karte = zuletztKarte(t); const sicht = zeilen();
     if (gross) {
       rueck = rueckblickDaten(id); const x = sicht.find(y => y.id === b.an);
       zeilenkopf.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Teil'), ...rueck.spalten.map(s => el('th', { scope: 'col' }, el('a', { href: `#training/${s.t.id}` }, new Date(`${s.t.datum}T12:00`).toLocaleDateString('de-CH', { day: 'numeric', month: 'short' })))), el('th', { scope: 'col', class: 'jetzt' }, t.vorlage ? 'Vorlage' : 'Dieses Training')));
@@ -253,7 +255,7 @@ function planen(id) {
   const ablauf = ablaufFeld(id, fokus => { planen(id); $(fokus)?.focus({ preventScroll: true }); });
   const angabenFeld = el('details', { class: 'kasten angaben wer-feld', id: 'p-angaben', open: b.angabenOffen ?? (!t.vorlage && !t.team_id), ontoggle: e => { if (e.target.isConnected) b.angabenOffen = e.target.open; } }, el('summary', {}, el('span', {}, wer, was), el('span', { class: 'aendern' }, 'Ändern')), angaben(t, () => { karte = zuletztKarte(t); auffrischenTexte(); }, ablauf));
   const angabenStimmen = () => { for (const f of ['minuten', 'anzahl']) { const e = angabenFeld.querySelector(`#p-${f}`); if (e) e.value = t[f] ?? ''; } };
-  const neuerTeil = el('div', { class: 'vorschlaege neuerteil', hidden: true, role: 'group', 'aria-label': 'Neuer Teil' }, ...Object.entries(BLOECKE).map(([k, w]) => el('button', { type: 'button', class: 'chip', onclick: async e => {
+  const neuerTeil = el('div', { class: 'vorschlaege neuerteil', hidden: true, role: 'group', 'aria-label': 'Neuer Teil' }, ...Object.entries(BLOECKE).filter(([k]) => k !== 'go').map(([k, w]) => el('button', { type: 'button', class: 'chip', onclick: async e => {
     e.target.disabled = true; const x = leererTeil(id, teileVon(id).length + 1, k), { error } = await db.from('training_teile').insert(x);
     e.target.disabled = false; if (error) { status.textContent = fehlertext(error); return; }
     status.textContent = ''; bib.roh.teile.push(x); merken(); neuerTeil.hidden = true; plus.setAttribute('aria-expanded', 'false'); b.alt = []; if (gross) { waehle(x); feld.setze({}); } else b.an = x.id; malen(); knopfIn(x, 'kopf').focus(); knopfIn(x, 'kopf').scrollIntoView({ block: 'center' });
