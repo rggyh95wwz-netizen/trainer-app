@@ -133,7 +133,7 @@ function planen(id) {
     const l = teileVon(id), i = l.indexOf(x); if (!l[i + um]) return;
     standMerken(id); [l[i], l[i + um]] = [l[i + um], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter').focus({ preventScroll: true });
   };
-  const waehle = x => { b.an = x.id; const teil = BLOECKE[x.block]?.teil, fokus = BLOECKE[x.block]?.fokus; filter = { ...LEER, teil: teil && bib.uebungen.some(q => q.teil === teil) ? teil : '' }; if (filter.teil && fokus && bib.uebungen.some(q => q.teil === teil && q.fokus === fokus)) filter.fokus = fokus; gezeigt = SEITE; };
+  const waehle = x => { b.an = x.id; const teil = BLOECKE[x.block]?.teil, fokus = BLOECKE[x.block]?.fokus; filter = { ...LEER, teil: teil && bib.uebungen.some(q => q.teil === teil) ? teil : '' }; if (filter.teil && fokus && bib.uebungen.some(q => q.teil === teil && q.fokus === fokus)) filter.fokus = fokus; if (['tr', 'fv'].includes(x.block) && x.minuten === 0 && bib.uebungen.some(istSkill)) filter = { ...LEER, q: 'Ballhandling' }; gezeigt = SEITE; };
 
   /* Nur Zahlen und Texte, damit man beim Tippen nichts verliert. */
   function auffrischenTexte() {

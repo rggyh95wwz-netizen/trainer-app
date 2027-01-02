@@ -324,22 +324,17 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .fuenfe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .fuenfe .wahl { margin: 0; }
 .stab { min-width: 32px; text-align: center; font-size: 1.3rem; align-self: center; }
-.gbild { display: grid; gap: 3px; overflow-x: auto; margin: 12px 0; }
-.gzeile { display: flex; gap: 8px; min-width: calc(var(--n) * 96px + 34px); }
-.gzeile > .gteil { flex: 1; }
-.gspalten { display: flex; gap: 4px; flex: 1; }
-.gspalte { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; }
-.gspalte .gteil:first-child { border-radius: 8px 8px 0 0; }
-.gspalte .gteil:last-child { border-radius: 0 0 8px 8px; border-top: 2px dashed var(--karte); }
+.gbild { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 3px 4px; overflow-x: auto; margin: 12px 0; }
+.gzeile { display: flex; gap: 8px; min-width: calc(var(--n) * 96px); grid-column: 1; }
+.gspalten { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.gspalten .gteil { flex: 1 1 0; min-width: 0; }
 .gteil { background: var(--sanft); border-radius: 8px; padding: 5px 8px; font-size: .85rem; line-height: 1.25; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; overflow-wrap: anywhere; hyphens: auto; }
 .gteil strong { font-size: .85rem; }
 .gteil.sp, .gteil.fs, .gteil.haupt { background: var(--haupt); }
 .gteil.sl { background: #CFE0FA; }
 .gteil.vi { background: #FADCC9; }
 .gteil.ei { background: #FBEBA6; }
-.gteil.wechsel { background: none; display: block; padding-block: 2px; color: var(--leise); }
-.gteil.wechsel span { margin-left: 4px; }
-.goalies { flex: none; width: 30px; border-radius: 8px; background: #E2D6F8; display: grid; place-items: center; font-size: .85rem; font-weight: 600; }
+.goalies { grid-column: 2; border-radius: 8px; background: #E2D6F8; display: grid; place-items: center; font-size: .85rem; font-weight: 600; }
 .goalies span { writing-mode: vertical-rl; }
 @media (max-width: 600px) { .gzeile { display: grid; gap: 0; } .gzeile .von { font-size: .8rem; line-height: 1.3; padding: 4px 0 0; } .gspalten .gteil { padding: 5px 6px; } }
 .wer { list-style: none; margin: 0 0 12px; padding: 0; }
