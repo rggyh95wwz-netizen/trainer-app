@@ -2,6 +2,7 @@
 /* «Was ist neu»: bei jedem Pull Request oben einen Eintrag ergänzen. Die Prüfung verlangt ihn.
    Kurz und für Trainer geschrieben. Die oberste Nummer ist die Version, die gerade läuft. */
 const NEUERUNGEN = [
+  { pr: 41, datum: '2027-01-02', titel: 'Neue Version sehen und aktualisieren', punkte: ['Ist eine neue Version da, steht es oben in der App und unten bei der Versionszeile. Ein Klick auf «Aktualisieren» genügt.', 'Die App lädt nicht mehr von selbst neu. Beim Planen und auf dem Platz erscheint der Hinweis nicht.', 'Unter «Was ist neu» siehst du, ob du die neuste Version hast.'] },
   { pr: 40, datum: '2027-01-02', titel: 'Merken und mehr auf dem Platz', punkte: ['Auf dem Platz gibt es unten eine orange Taste mit einem Plus. Ein Tippen hält fest, was dir auffällt: «Feld grösser», «Zu schwer», «Kommt gut an», eine eigene Notiz oder ein Bild vom Aufbau.', 'Die Notizen stehen danach beim Training, im Rückblick und bei der Übung. Nur du siehst sie. Ohne Netz bleiben sie auf dem Handy und werden später gespeichert.', 'Dazu kommen Match mit Toren und Zeit, Shotclock, Kommando, Skills, Big 4 und Stoppuhr. Die Trainingszeit läuft weiter. Ein Match-Resultat kommt zu den Notizen.'] },
   { pr: 38, datum: '2027-01-02', titel: 'Änderungen sofort auf allen Geräten', punkte: ['Planst du am Computer und öffnest danach die App am Handy, siehst du die Änderung nach wenigen Sekunden. Bisher dauerte es bis zu 10 Minuten.', 'Zieh die Seite am Handy nach unten, um die Daten sofort zu laden. Am Computer gibt es oben einen Knopf dafür. «Hell oder dunkel» findest du jetzt unter «Mehr» und auf den Unterseiten.', 'Hat sich nichts geändert, bleibt die Seite stehen, wo du warst.'] },
   { pr: 37, datum: '2027-01-02', titel: 'Auf dem Platz: alles auf einem Bildschirm', punkte: ['Jede Übung ist eine Karte mit grossem Bild und den wichtigsten Punkten. Wische nach links zur nächsten, zum Beispiel bei den Big 4. Drehst du das Handy, steht das Bild links und der Text rechts.', 'Der Countdown hängt an der echten Uhrzeit und wechselt von selbst zum nächsten Teil. Blätterst du voraus, läuft er weiter. Mit «Ab hier weiter» beginnt ein Teil früher oder später, der Rest verschiebt sich mit.', 'Eine Minute vor dem Wechsel kommen ein Ton und eine Ansage, was danach folgt. Dafür muss die App offen und das Handy laut sein.'] },
@@ -45,14 +46,51 @@ const IST_TEST = window.UMGEBUNG === 'test';
 const zeitpunkt = new Date(window.STAND);
 const standText = () => `${IST_TEST ? 'Testversion' : `Version ${window.VERSION}`} · PR ${NEUERUNGEN[0].pr}${isNaN(zeitpunkt) ? '' : ` · ${zeitpunkt.toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}`}`;
 /* Vor der Anmeldung nur Text, danach führt die Zeile zur Liste. */
-const fuss = drin => $('#version').replaceChildren(drin ? el('a', { href: '#neu' }, standText()) : standText());
+const fuss = drin => {
+  $('#version').replaceChildren(drin ? el('a', { href: '#neu' }, standText()) : standText());
+  if (neueVersion) $('#version').append(el('br'), aktualisierenKnopf(`${neueVersion}: aktualisieren`));
+};
+
+/* Neue Version: sw.js lädt sie im Hintergrund. Erst wenn sie ganz da ist, erscheint der Hinweis. Neu geladen wird nur auf Klick. */
+let neueVersion = '', gesucht = 0;
+const aktualisierenKnopf = text => el('button', { type: 'button', onclick: async e => {
+  const k = e.currentTarget; k.disabled = true;
+  if (!offen.size || await speichereAlles()) location.reload(); else k.disabled = false;
+} }, text);
+function versionStand(text) { const p = $('#versionsstand'); if (p) p.replaceChildren(...(neueVersion ? [`${neueVersion} ist da. `, aktualisierenKnopf('Aktualisieren')] : [text])); }
+async function versionDa() {
+  try {
+    /* Beide Dateien kommen jetzt schon aus der neuen Version. */
+    const [konfig, neu] = await Promise.all(['konfig.js', 'neu.js'].map(async d => (await fetch(d)).text()));
+    const version = konfig.match(/^window\.VERSION = '(.*)';/m)[1], pr = neu.match(/\{ pr: (\d+),/)[1];
+    if (version === window.VERSION) return;
+    neueVersion = IST_TEST ? `Neue Testversion mit PR ${pr}` : `Neue Version ${version}`;
+  } catch { neueVersion = 'Neue Version'; }
+  const b = $('#neueversion'); b.hidden = false; b.replaceChildren(el('span', {}, `${neueVersion} ist da.`), aktualisierenKnopf('Aktualisieren'));
+  fuss(!!$('#version a')); versionStand();
+}
+async function versionSuchen() {
+  gesucht = Date.now();
+  try {
+    const r = await navigator.serviceWorker?.getRegistration(); if (!r) return versionStand('');
+    await r.update(); versionStand(r.installing || r.waiting ? 'Eine neue Version wird geladen …' : 'Du hast die neuste Version.');
+  } catch { versionStand('Ohne Netz kann die App nicht nach einer neuen Version suchen.'); }
+}
+if ('serviceWorker' in navigator) {
+  let hatte = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatte) versionDa(); hatte = true; });
+  const nachsehen = () => { if (document.visibilityState === 'visible' && Date.now() - gesucht > 3e5) versionSuchen(); };
+  document.addEventListener('visibilitychange', nachsehen); addEventListener('online', nachsehen); setInterval(nachsehen, 6e5);
+}
 
 function neuZeigen() {
   const nurTest = n => IST_TEST && window.IM_BETRIEB && n.pr > window.IM_BETRIEB;
   zeige(kopf('Was ist neu', '#mehr', 'Mehr'),
-    el('section', { class: 'kasten' }, el('h2', {}, 'Dieser Stand'), el('p', {}, standText()),
+    el('section', { class: 'kasten' }, el('h2', {}, 'Dieser Stand'), el('p', {}, standText()), el('p', { id: 'versionsstand', role: 'status' }, 'Die App sucht nach einer neuen Version …'),
       IST_TEST && window.IM_BETRIEB ? el('p', { class: 'leise' }, `In der richtigen App läuft Version ${window.BETRIEB_VERSION} mit PR ${window.IM_BETRIEB}.`) : null),
     ...NEUERUNGEN.map(n => el('section', { class: 'kasten' }, el('h2', {}, n.titel),
       el('p', { class: 'leise' }, `PR ${n.pr} · ${new Date(`${n.datum}T12:00`).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric' })}${nurTest(n) ? ' · erst in der Testversion' : ''}`),
       el('ul', {}, ...n.punkte.map(p => el('li', {}, p))))));
+  versionSuchen();
 }

@@ -17,6 +17,7 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     if (!f.startsWith(APP) || !fs.existsSync(f)) return a.writeHead(404).end();
     let inhalt = fs.readFileSync(f);
     if (f.endsWith('konfig.js')) inhalt = String(inhalt).replace(/test: \{[^}]*\}/, server.leer ? "test: { url: '', schluessel: '' }" : "test: { url: 'https://probe.supabase.co', schluessel: 'sb_publishable_probe' }");
+    if (server.version && /(konfig|sw)\.js$/.test(f)) inhalt = String(inhalt).replace(/VERSION = 'Entwicklung'/, `VERSION = '${server.version}'`);
     a.writeHead(200, { 'content-type': TYP[path.extname(f)] || 'text/plain' }).end(inhalt);
   }).listen(0);
   const adresse = `http://localhost:${server.address().port}/`;
@@ -649,6 +650,17 @@ const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ID, exp: 4e9, a
     s.ohneNetz = false; await s.context().setOffline(false); await s.locator('#ohnenetz').waitFor({ state: 'hidden' });
     await s.evaluate(() => { location.hash = 'mehr'; }); await s.getByRole('button', { name: 'Abmelden' }).click(); await s.getByLabel('E-Mail-Adresse').waitFor();
     assert.deepEqual(await s.evaluate(async () => (await caches.keys()).filter(k => k.includes('daten'))), []);
+  });
+  await lauf('Neue Version anzeigen und aktualisieren', { ...heute, huelle: true }, async s => {
+    await anmelden(s); await s.getByRole('heading', { name: 'Umschalten' }).waitFor(); await s.evaluate(() => navigator.serviceWorker.ready.then(() => { window.alt = true; }));
+    await s.waitForFunction(() => navigator.serviceWorker.controller); await s.evaluate(() => { location.hash = 'neu'; });
+    await s.getByText('Du hast die neuste Version.').waitFor(); assert.ok(await s.locator('#neueversion').isHidden(), 'erster Besuch ohne Hinweis');
+    server.version = 'Test 2'; await s.evaluate(() => versionSuchen());
+    const hinweis = s.locator('#neueversion'); await hinweis.getByText(`Neue Testversion mit PR ${nummern[0]} ist da.`).waitFor(); assert.equal(await s.locator('#versionsstand button').count(), 1); await bild(s, 'version-neu');
+    await s.evaluate(() => { location.hash = 'platz/t1'; }); await s.getByRole('button', { name: 'Nächster Teil' }).waitFor(); assert.ok(await hinweis.isHidden(), 'nicht auf dem Platz');
+    await s.evaluate(() => { location.hash = 'mehr'; }); await s.locator('#version').getByRole('button', { name: /aktualisieren$/ }).waitFor(); assert.ok(await s.evaluate(() => window.alt), 'lädt nie von selbst neu'); await bild(s, 'version-mehr', true);
+    await hinweis.getByRole('button', { name: 'Aktualisieren' }).click(); await s.waitForFunction(() => !window.alt && window.VERSION === 'Test 2');
+    await s.getByRole('heading', { name: 'Mehr' }).waitFor(); assert.ok(await hinweis.isHidden()); server.version = '';
   });
   server.leer = true;
   await lauf('Ohne Verbindung zur Datenbank', {}, async s => { await s.getByText('noch nicht mit der Datenbank verbunden').waitFor(); });

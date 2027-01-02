@@ -114,7 +114,7 @@ async function start(sitzung) {
 /* Zurück in der App oder wieder am Netz: neu laden, was anderswo geändert wurde. Nicht mitten im Bearbeiten. */
 function auffrischen(sofort, ab = 5e3) {
   if (!sitzungJetzt || offen.size || laeuft || document.visibilityState !== 'visible' || /^#(planen|erfassen|tafel|umbau)/.test(location.hash) && !bib?.ohneNetz) return;
-  if (sofort || bib?.ohneNetz || Date.now() - geladen > ab) { start(sitzungJetzt); navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); }
+  if (sofort || bib?.ohneNetz || Date.now() - geladen > ab) start(sitzungJetzt);
 }
 /* Von Hand nachladen: Knopf oben oder nach unten ziehen. Nicht mitten im Bearbeiten und nicht auf dem Platz. */
 const darfLaden = () => !!bib && !/^#(planen|erfassen|tafel|umbau|platz|rueckblick)/.test(location.hash);
@@ -129,7 +129,7 @@ async function neuLaden() {
   const vorher = geladen; let gut = false;
   try {
     if (!offen.size || await speichereAlles()) { await start(sitzungJetzt); gut = geladen !== vorher; }
-    navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});
+    versionSuchen();
   } finally { holt = false; ladeHinweis(gut ? 'Alles aktuell' : 'Keine Verbindung. Bitte prüfe das Internet.', gut ? 1500 : 4000); }
 }
 const ZIEHEN = 80; let zug = null;
@@ -173,17 +173,10 @@ function seite() {
   if (bekannt) SEITEN[bekannt](a, b, c); else startSeite();
   scrollTo(0, /^(uebungen|vorlagen|alle|planen|)$/.test(bekannt) && !c ? plaetze.get(location.hash) || 0 : 0);
 }
-let ortJetzt = location.hash, neueVersion = false;
+let ortJetzt = location.hash;
 addEventListener('scroll', () => { if (bib && ortJetzt === location.hash) plaetze.set(ortJetzt, scrollY); }, { passive: true });
-addEventListener('hashchange', async () => { seite(); ortJetzt = location.hash; auffrischen(false, 6e4); if (neueVersion && (!offen.size || await speichereAlles())) location.reload(); });
+addEventListener('hashchange', () => { seite(); ortJetzt = location.hash; auffrischen(false, 6e4); });
 history.scrollRestoration = 'manual';
-
-if ('serviceWorker' in navigator) {
-  const hatte = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  /* Neue Version: sofort übernehmen, aber nie mitten im Planen oder auf dem Platz. */
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (/^#(planen|erfassen|tafel|umbau|platz|mehr)/.test(location.hash) || offen.size) neueVersion = true; else location.reload(); });
-}
 
 let zuletzt;
 if (!db) zeige(el('h1', {}, 'Trainer-App'), el('p', {}, 'Die App ist noch nicht mit der Datenbank verbunden.'));
