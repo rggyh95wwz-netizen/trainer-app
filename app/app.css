@@ -270,40 +270,86 @@ body:has(dialog[open]) { overflow: hidden; }
 .tafelfeld { padding: 0 16px; }
 .tafelfeld[open] { padding-bottom: 12px; }
 
-/* Auf dem Platz */
-.platzkopf { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.platzkopf a { margin-left: -8px; background: none; }
-.segmente { display: flex; gap: 4px; height: 8px; margin-bottom: 14px; }
-.segmente span { flex: 0 1 0; border-radius: 4px; background: var(--linie); }
+/* Auf dem Platz: alles auf einem Bildschirm. Kopf oben, Karten zum Wischen, Knöpfe unten. */
+.platz { flex: 1 0 auto !important; display: flex; flex-direction: column; }
+.platzkopf { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.platzkopf a { margin-left: -10px; background: none; }
+.rund.voll { background: var(--akzent); color: var(--auf-akzent); }
+.segmente { display: flex; gap: 4px; height: 6px; margin-bottom: 8px; }
+.segmente span { flex: 0 1 0; border-radius: 3px; background: var(--linie); }
 .segmente .war { background: var(--leise); }
 .segmente .jetzt { background: var(--akzent); }
-.uhr { font-size: clamp(4.2rem, 25vw, 9rem); line-height: .9; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
-.platzuhr { text-align: center; }
-.uhren { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; }
-.uhrzeit { display: grid; }
-.uhrzeit .name { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.platzuhr p { margin: 6px 0 0; min-height: 1.4em; }
-.platzinhalt { margin-top: 10px; font-size: 1.15rem; }
-.platzinhalt > .leise { margin: 0; font-weight: 600; }
-.platzinhalt section { margin: 12px 0; }
-.platzinhalt li { font-size: 1.24rem; line-height: 1.3; }
-.ort-platz .skizzen img { max-height: 62vh; object-fit: contain; }
-.danach { text-align: center; margin: 0; font-weight: 600; }
-.ort-platz .fuss { background: var(--karte); }
-.dazu { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--linie); }
+.uhr { font-size: clamp(2.7rem, 14.5vw, 3.6rem); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.uhrzeit { margin-left: auto; text-align: right; line-height: 1.1; }
+.uhrzeit .leise { display: block; font-size: .8rem; }
+.uhrzeit .name { font-size: 1.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.platzteil { margin: 0 0 4px; font-weight: 600; }
+.platzoben h1 { font-size: 1.6rem; margin-bottom: 6px; }
+.platzhinweis { margin: 0 0 6px; font-size: .95rem; line-height: 1.3; }
+.platzhinweis:empty { display: none; }
+.platzwechsel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+.platzwechsel p { margin: 0; flex: 1 1 100%; }
+.werwo { display: flex; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
+.werwo li { position: relative; flex: 1 1 0; min-width: 0; padding: 5px 8px; border-radius: 10px; background: var(--blau); font-size: .92rem; line-height: 1.25; }
+.werwo li > * { display: block; }
+.karten { flex: 1 0 auto; display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; scroll-padding: 0 16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.karten::-webkit-scrollbar { display: none; }
+.karten > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.kartenhuelle { display: flex; }
+.kartenhuelle > * { flex: 1; min-width: 0; }
+.platzkarte { display: flex; flex-direction: column; background: var(--karte); border-radius: 18px; overflow: hidden; }
+.kartenbild { flex: 1 1 0; min-height: min(44vw, 21dvh); container-type: size; display: grid; place-items: center; }
+.kartenbild img { --r: 1.34; display: block; width: min(100cqw, 100cqh * var(--r)); aspect-ratio: var(--r); background: #fff; }
+.kartentext { padding: 10px 14px 12px; }
+.marke { margin: 0; }
+.kartentitel { margin: 0 0 6px; font: 700 1.6rem/1.08 var(--titel); }
+.merk { margin: 0; padding-left: 1.1em; font-size: 1.1rem; line-height: 1.28; }
+.merk li { margin: 0 0 3px; }
+.merk li::marker { color: var(--akzent); }
+.kurztext, .platznotiz { white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.platznotiz { padding: 6px 10px; border-radius: 10px; background: var(--gelb); -webkit-line-clamp: 3; }
+.kartenknoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.kartenknoepfe > * { flex: 1 1 8rem; margin: 0; min-height: 44px; }
+.kartenknoepfe > p { display: grid; align-items: center; text-align: center; border-radius: 12px; background: var(--sanft); font-weight: 600; }
+.kartenknoepfe > p a { padding: 10px; }
+.platzkarte .video { margin: 12px 12px 0; }
+.skillweiter { margin-top: 8px; text-align: center; }
+.skillweiter button { margin: 0 0 4px; }
+.ort-platz .fuss { margin-top: 0; padding-top: 8px; gap: 8px; }
+.ort-platz .fuss .viereck { width: 52px; min-height: 52px; background: var(--sanft); }
+.blaettern { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: center; font-weight: 600; }
+.punkte { display: flex; justify-content: center; gap: 7px; margin-bottom: 4px; }
+.punkte i { width: 9px; height: 9px; border-radius: 5px; background: var(--rand); }
+.punkte .an { width: 24px; background: var(--akzent); }
+.weiterteil { flex: 1; min-width: 0; min-height: 52px; margin: 0; padding: 4px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 12px; background: var(--sanft); color: inherit; text-align: left; line-height: 1.2; }
+.reihe > .weiterteil { padding: 4px 12px; }
+.weiterteil .leise { display: block; white-space: nowrap; font-weight: 400; font-size: .85rem; }
+.weiterteil strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; }
 .bewertet { padding: 12px 16px 6px; }
 
 @media (min-width: 40rem) { .filter { grid-template-columns: repeat(4, 1fr); } }
-/* Handy quer oder Computer: Uhr links, Übung rechts. */
+/* Handy quer oder Computer: Bild links, alles andere rechts. Gewischt wird über die ganze Breite. */
 @media (orientation: landscape) and (max-height: 31rem), (min-width: 64rem) {
-  .ort-platz main { max-width: 72rem; }
-  .platz { display: grid; grid-template-columns: 2fr 3fr; gap: 24px; align-items: start; }
-  .platzuhr { position: sticky; top: 12px; }
-  .platzinhalt { margin: 0; }
-  .uhr { font-size: clamp(4rem, 8.5vw, 8rem); }
+  .ort-platz main { max-width: 76rem; }
+  .platz { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); grid-template-rows: auto minmax(0, 1fr) auto; flex: 1 1 0 !important; min-height: min(20rem, 100dvh - 20px); }
+  .platzoben { grid-area: 1 / 2; z-index: 1; padding-left: 14px; }
+  .karten { grid-area: 1 / 1 / -1 / -1; margin: 0; padding: 0; min-height: 0; }
+  .platzkarte { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); background: none; border-radius: 0; min-height: 0; }
+  .kartenhuelle { min-height: 0; }
+  .kartenbild, .platzkarte .video { min-height: 0; margin: 0; }
+  .kartenbild img { border-radius: 16px; }
+  .kartentext { grid-column: 2; margin: var(--oben, 6rem) 0 var(--unten, 4rem) 14px; padding: 0; overflow-y: auto; min-height: 0; }
+  .ort-platz .fuss { grid-area: 3 / 2; position: static; z-index: 1; margin: 0 0 0 14px; padding: 6px 0 8px; }
 }
-@media (orientation: landscape) and (max-height: 31rem) { .ort-platz .fuss { grid-template-columns: 1fr 1fr; align-items: center; padding-top: 6px; } .ort-platz .fuss :is(.riesig, .viereck) { min-height: 52px; } }
+@media (orientation: landscape) and (max-height: 31rem) {
+  .ort-platz main { padding-top: 4px; }
+  .uhr { font-size: 2.8rem; } .segmente, .platzkopf { margin-bottom: 4px; }
+  .platzoben h1 { font-size: 1.3rem; margin-bottom: 4px; } .kartentitel { font-size: 1.4rem; } .merk { font-size: 1rem; }
+  .ort-platz .fuss { display: flex; } .ort-platz .fuss .viereck { width: 44px; min-height: 44px; } .ort-platz .fuss .reihe { flex: 1; min-width: 0; } .weiterteil { min-height: 44px; padding: 2px 8px; }
+  .blaettern { gap: 4px; font-size: .85rem; line-height: 1.1; } .blaettern > div { width: 5rem; } .weiterteil .leise { font-size: .75rem; } .punkte { gap: 4px; } .punkte .an { width: 14px; }
+}
+@media (min-width: 64rem) { .platz { max-height: 52rem; } .uhr { font-size: 5rem; } .uhrzeit .name { font-size: 2.2rem; } .kartentitel { font-size: 2rem; } .merk { font-size: 1.25rem; } }
 /* Planen am Computer: links das Blatt mit dem Rückblick, rechts die passenden Übungen. */
 @media (min-width: 64rem) {
   .ort-planen main { max-width: 110rem; }
@@ -409,6 +455,6 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .goalies { grid-column: 2; border-radius: 8px; background: #E2D6F8; display: grid; place-items: center; font-size: .85rem; font-weight: 600; }
 .goalies span { writing-mode: vertical-rl; }
 @media (max-width: 600px) { .gzeile { display: grid; gap: 0; } .gzeile .von { font-size: .8rem; line-height: 1.3; padding: 4px 0 0; } .gspalten .gteil { padding: 5px 6px; } }
-.wer { list-style: none; margin: 0 0 12px; padding: 0; }
+
 :root[data-thema=dunkel] .goalies { background: #46336E; }
 @media print { .gteil, .goalies { color: #000 !important; border: 1px solid #999; } .gteil.sl, .gteil.vi, .gteil.ei, .goalies { background: none !important; } }

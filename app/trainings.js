@@ -87,16 +87,16 @@ async function anlegen(knopf, status, bauen, ziel = 'planen') {
   location.hash = `${ziel}/${training.id}`;
 }
 
-/* Inhalt eines Teils, gleich in der Ansicht und auf dem Platz. Auf dem Platz zuerst nur das Wichtigste, der Rest zum Aufklappen. */
-function teilInhalt(x, kurz) {
+/* Inhalt eines Teils in der Ansicht des Trainings. */
+function teilInhalt(x) {
   const u = uebungImTeil(x), titel = teilTitel(x);
   const bilder = (u?.skizzen || []).map((p, i) => skizze(p, bildName(u.skizzen, i, titel)));
   const coaching = teilText(x, 'coaching').split('\n').filter(z => z.trim());
-  const vorne = [!kurz && mitSkills(x) ? el('p', {}, 'Auf dem Platz schlägt die App jede Minute einen anderen Skill vor.') : null, bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u), x.notiz ? el('section', {}, el('h2', {}, 'Notiz'), el('p', { class: 'absatz' }, x.notiz)) : null, kurz ? null : absatz('Material', x.material), absatz('Coaching', coaching.slice(0, kurz ? 3 : undefined).join('\n'))];
-  const rest = [kurz ? absatz('Mehr Coaching', coaching.slice(3).join('\n')) : null, teilText(x, 'beschreibung') ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, teilText(x, 'beschreibung'))) : null,
-    absatz('Feldgrösse', varianteVon(uebungVon(x), x.titel)?.feld), absatz('Organisation', teilText(x, 'organisation')), absatz('Variationen', teilText(x, 'variationen')), kurz ? absatz('Material', x.material) : null,
+  const vorne = [mitSkills(x) ? el('p', {}, 'Auf dem Platz schlägt die App jede Minute einen anderen Skill vor.') : null, bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u), x.notiz ? el('section', {}, el('h2', {}, 'Notiz'), el('p', { class: 'absatz' }, x.notiz)) : null, absatz('Material', x.material), absatz('Coaching', coaching.join('\n'))];
+  const rest = [teilText(x, 'beschreibung') ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, teilText(x, 'beschreibung'))) : null,
+    absatz('Feldgrösse', varianteVon(uebungVon(x), x.titel)?.feld), absatz('Organisation', teilText(x, 'organisation')), absatz('Variationen', teilText(x, 'variationen')),
     x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null].filter(Boolean);
-  const feld = el('div', {}, ...vorne, ...(kurz && rest.length ? [el('details', { class: 'kasten', open: !x.notiz && !coaching.length }, el('summary', {}, 'Ablauf und mehr'), ...rest)] : rest));
+  const feld = el('div', {}, ...vorne, ...rest);
   return { feld, bilder, leer: !feld.childElementCount };
 }
 const materialListe = teile => [...new Map(teile.flatMap(x => x.material.split(/[\n,;]/)).map(m => m.trim()).filter(Boolean).map(m => [m.toLowerCase(), m])).values()];
