@@ -23,14 +23,10 @@ const ablaufFuerTeam = team_id => { const t = bib.roh.trainings.filter(x => !x.v
 /* Skills sind Übungen der Gruppe «Ballhandling/Skills». Im Training stehen keine fest: Beim Start mit Skills und in der Trinkpause schlägt die App auf dem Platz jede Minute einen anderen vor. */
 const istSkill = u => !!u && /^Ballhandling\/Skills/.test(u.gruppe || ''), SKILLZEIT = 60;
 const mitSkills = x => x.minuten > 0 && (x.block === 'tr' || x.block === 'fv' && x.titel === START.skills[1]) && bib.uebungen.some(istSkill);
-/* Die Reihenfolge ist zufällig, aber für ein Training immer gleich. So sehen alle Geräte dasselbe. Die Gruppen (Finten, Jonglieren, Ballkontrolle) wechseln sich ab. */
-function skillFolge(id) {
-  const los = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); return (h ^ h >>> 13) >>> 0; };
-  const gruppen = new Map(); for (const u of bib.uebungen.filter(istSkill).sort((a, b) => los(id + a.id) - los(id + b.id) || a.id.localeCompare(b.id))) gruppen.set(u.gruppe, [...gruppen.get(u.gruppe) || [], u]);
-  const folge = [], reihen = [...gruppen.values()]; for (let i = 0; reihen.some(r => r[i]); i++) folge.push(...reihen.map(r => r[i]).filter(Boolean)); return folge;
+/* Jedes Mal eine andere, zufällige Reihenfolge. Jeder Skill kommt einmal dran, bevor sich einer wiederholt. */
+function skillFolge() {
+  const l = bib.uebungen.filter(istSkill); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l;
 }
-/* Die Trinkpause macht dort weiter, wo der Start aufgehört hat. */
-const skillBeginn = (id, x) => teileVon(id).filter(y => y.pos < x.pos && mitSkills(y)).reduce((s, y) => s + y.minuten, 0);
 /* Freiwillig sind die 15 Minuten vor der Trainingszeit. Der Rest vom ersten Teil gehört schon zum Training. */
 const FREIWILLIG = 15, freiAnteil = (e, minuten) => { e.style.setProperty('--frei', `${Math.min(100, Math.round(FREIWILLIG / minuten * 100))}%`); return e; };
 /* Die leeren Teile eines Ablaufs, in Schritten: Teile mit 0 Minuten gehören zum Teil davor. */
