@@ -104,6 +104,6 @@ function rueckblick(id) {
   const uebungen = [...new Set(teileVon(id).map(uebungVon).filter(Boolean))], status = el('p', { class: 'leise', role: 'status' }), aendern = darfAendern();
   zeige(kopf('Wie war es?', '#', 'Trainings'), el('p', { class: 'leise mittel' }, [datumLang(t.datum), t.titel].filter(Boolean).join(' · ')),
     aendern && uebungen.length ? el('section', {}, el('h2', {}, 'Übungen bewerten'), el('div', { class: 'aufgaben' }, ...uebungen.map(u => el('div', { class: 'kasten bewertet' }, el('strong', {}, u.titel), sternReihe(u, status)))), status) : null,
-    aendern ? rueckblickFeld(t) : t.rueckblick ? absatz('Rückblick', t.rueckblick) : el('p', {}, 'Ohne Netz kannst du nichts schreiben.'),
+    notizenFeld(t), aendern ? rueckblickFeld(t) : t.rueckblick ? absatz('Rückblick', t.rueckblick) : el('p', {}, 'Ohne Netz kannst du nichts schreiben.'),
     el('div', { class: 'fuss' }, el('a', { class: 'knopf voll riesig', href: '#' }, 'Fertig')));
 }
