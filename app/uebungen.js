@@ -3,7 +3,7 @@
 const TEILE = { ein: 'Einleitung', p1: 'Aufwärmen', p2: 'Aktivierung', p3: 'Explosivität', sf: 'Spielform', ue: 'Übung', spiel: 'Spiel', aus: 'Ausklang' };
 const FOKUS = { TE: 'Technik', TA: 'Taktik', PE: 'Persönlichkeit', AT: 'Athletik' };
 const SEITE = 30;
-const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '', video: '', spieler: '', passt: '', art: '' };
+const LEER = { q: '', teil: '', fokus: '', quelle: '', nur: '', alle: '', video: '', spieler: '', passt: '', art: '', zeit: '' };
 let bib;   // siehe datenSetzen()
 let filter = { ...LEER }, gezeigt = SEITE;
 
@@ -49,9 +49,9 @@ function treffer() {
   /* Zahlen nur am Wortanfang suchen, sonst findet «1 gegen 1» auch «11 gegen 11». */
   const hat = (text, w) => text.includes(/^\d/.test(w) ? ` ${w}` : w);
   const punkte = ({ titel, text }) => !satz ? 1 : hat(titel, satz) ? 4 : woerter.every(w => hat(titel, w)) ? 3 : hat(text, satz) ? 2 : woerter.every(w => hat(text, w)) ? 1 : 0;
-  const liste = [], x = filter.passt && bib.roh.teile.find(y => y.id === filter.passt), nur = x ? new Map(passende(x).map((z, i, l) => [z.u.id, { art: z.art, s: l.length - i }])) : null;
+  const liste = [], x = filter.passt && bib.roh.teile.find(y => y.id === filter.passt), vor = x && filter.zeit ? zuletztKarte(trainingVon(x.training_id)) : null, nur = x ? new Map(passende(x).map((z, i, l) => [z.u.id, { art: z.art, s: l.length - i }])) : null;
   for (const u of bib.uebungen) {
-    if (nur && (!nur.has(u.id) || filter.art && nur.get(u.id).art !== filter.art)) continue;
+    if (nur && (!nur.has(u.id) || filter.art && nur.get(u.id).art !== filter.art || vor && !zeitPasst(filter.zeit, vor.get(u.id)))) continue;
     if (filter.teil && u.teil !== filter.teil || filter.fokus && u.fokus !== filter.fokus || filter.quelle && u.quelle !== filter.quelle) continue;
     const v = videoArt(u); if (filter.video && (filter.video === 'mit' ? !v : filter.video === 'ohne' ? v : v !== filter.video)) continue;
     if (filter.spieler && !spielerzahlen(u).has(filter.spieler)) continue;
@@ -87,7 +87,7 @@ const bildName = (pfade, i, titel) => istBewegt(pfade[i]) ? `So läuft es: ${tit
 const listenBild = u => u.skizzen.find(p => !istBewegt(p) && !istClip(p) && !istSchritte(p)) || u.skizzen[0];
 
 /* auswahl beim Planen: wohin (Link zur Ansicht) oder nehmen (Klick setzt die Übung ein). */
-function karte(u, auswahl) {
+function karte(u, auswahl, vor) {
   const w = wertung(u.id), bild = u.skizzen.length ? skizze(listenBild(u), '') : null;
   const marken = [w.favorit_kinder ? 'Favorit Kinder' : null, w.favorit_jugend ? 'Favorit Jugend' : null, u.gesperrt ? 'Gesperrt' : null].filter(Boolean);
   const art = videoArt(u), zeichen = art && el('span', { class: 'videozeichen' }, icon('spielen'), art === 'clip' ? 'Clip' : art === 'app' ? 'Video' : videoId(u.video) ? 'YouTube' : 'Link');
@@ -95,7 +95,7 @@ function karte(u, auswahl) {
     el('span', { class: 'text' }, el('strong', {}, u.titel),
       el('span', { class: 'leise' }, [filter.passt ? ARTEN[artVon(u)] : TEILE[u.teil], FOKUS[u.fokus], quellenname(u)].filter(Boolean).join(' · ')),
       w.sterne ? el('span', { class: 'sterne', role: 'img', 'aria-label': `${w.sterne} von 5 Sternen` }, '★'.repeat(w.sterne)) : null,
-      marken.length ? el('span', { class: 'marken' }, ...marken.map(m => el('span', {}, m))) : null)];
+      vor ? vorMarke(vor.get(u.id)) : null, marken.length ? el('span', { class: 'marken' }, ...marken.map(m => el('span', {}, m))) : null)];
   return el('li', {}, auswahl?.nehmen ? el('button', { type: 'button', class: 'karte bildkarte', onclick: () => auswahl.nehmen(u) }, ...inhalt)
     : el('a', { class: 'karte bildkarte', href: (auswahl?.wohin || '#uebung/') + encodeURIComponent(u.id) }, ...inhalt));
 }
@@ -118,14 +118,14 @@ function skizzenwand(auswahl, alleVon) {
 /* Suche, Filter und Treffer. Steht auf der Seite «Übungen», beim Auswählen und am Computer neben dem Training. */
 function uebungsFeld(auswahl) {
   const anzahl = el('p', { class: 'leise', role: 'status' }), ul = el('ul', { class: 'wand' }), wand = el('div'), passt = el('div'), mehr = el('button', { type: 'button', class: 'zweit' }, 'Mehr anzeigen');
-  let gefunden = [], warten; if (!auswahl) { filter.passt = filter.art = ''; passtTeil = null; }
+  let gefunden = [], warten; if (!auswahl) { filter.passt = filter.art = filter.zeit = ''; passtTeil = null; }
   const anhaengen = (von, bis) => {
-    const neu = gefunden.slice(von, bis).map(u => karte(u, auswahl));
+    const vor = auswahl && passtTeil ? zuletztKarte(trainingVon(passtTeil.training_id)) : null, neu = gefunden.slice(von, bis).map(u => karte(u, auswahl, vor));
     ul.append(...neu); mehr.hidden = gefunden.length <= bis;
     skizzenZeigen(neu.flatMap(k => [...k.querySelectorAll('img')]));
   };
   const suchen = () => {
-    const aktiv = Object.values(filter).some(Boolean); leeren.hidden = !Object.entries(filter).some(([k, v]) => v && !['passt', 'art'].includes(k)); ul.replaceChildren(); wand.replaceChildren(); passt.replaceChildren((auswahl && passendKnoepfe(setze)) || '');
+    const aktiv = Object.values(filter).some(Boolean); leeren.hidden = !Object.entries(filter).some(([k, v]) => v && !['passt', 'art', 'zeit'].includes(k)); ul.replaceChildren(); wand.replaceChildren(); passt.replaceChildren((auswahl && passendKnoepfe(setze)) || '');
     gefunden = treffer(); anzahl.textContent = gefunden.length ? `${gefunden.length} ${gefunden.length === 1 ? 'Übung' : 'Übungen'}` : filter.passt ? 'Nichts Passendes gefunden. Tippe auf «Alle Übungen».' : 'Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.';
     if (aktiv) return anhaengen(0, gezeigt);
     mehr.hidden = true; wand.append(...skizzenwand(auswahl, setze)); skizzenZeigen([...wand.querySelectorAll('img')]);
@@ -182,7 +182,7 @@ function uebungZeigen(id, auswahl) {
   const bilder = v ? [] : skizzen(u); if (v) malen();
   zeige(kopf(u.titel, ...zurueck),
     auswahl?.nehmen ? el('button', { type: 'button', class: 'riesig', onclick: () => auswahl.nehmen(v?.titel) }, 'Diese Übung nehmen') : null,
-    el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')),
+    el('p', { class: 'leise' }, [TEILE[u.teil], FOKUS[u.fokus], quellenname(u), u.gruppe, u.spielphase, u.feld].filter(Boolean).join(' · ')), zuletztFeld(u),
     ...(v ? [lauf.length ? el('div', { class: 'skizzen' }, ...lauf) : null, wandel] : [bilder.length ? el('div', { class: 'skizzen' }, ...bilder) : null, videoFeld(u, !auswahl && darfUebung(u))]),
     u.beschreibung ? el('section', {}, el('h2', {}, 'Ablauf'), el('p', { class: 'absatz' }, u.beschreibung)) : null,
     absatz('Organisation', u.organisation), absatz('Coaching', u.coaching), absatz('Variationen', u.variationen), kommentarFeld(u),

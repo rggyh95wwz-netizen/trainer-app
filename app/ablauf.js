@@ -80,6 +80,14 @@ async function uebungenAngleichen(id) {
   bib.roh.teile = bib.roh.teile.filter(x => !weg.includes(x)); if (alt) aendere('training_teile', fv, { minuten }); teileVon(id).forEach((x, i) => { if (x.pos !== i + 1) aendere('training_teile', x, { pos: i + 1 }); }); merken(); return '';
 }
 
+/* Früher rückte beim Wechsel eine Big-4-Übung an die Stelle der Übung zum Aufwärmen. Dann steht davor wieder ein leerer Teil. Liefert, ob etwas geändert wurde. */
+const big4Vorne = id => { const big = x => x.uebung_id?.startsWith('B4-'); return schritte(id).find(s => ['eb', 'ei', 'p1'].includes(s[0].block) && big(s[0]) && !s[0].titel && s.filter(big).length > 2)?.[0] || null; };
+async function big4Ordnen(id) {
+  const x = big4Vorne(id); if (!x) return false;
+  const leer = leererTeil(id, x.pos, x.block, { minuten: x.minuten }), { error } = await db.from('training_teile').insert(leer); if (error) return false;
+  const l = teileVon(id); l.splice(l.indexOf(x), 0, leer); bib.roh.teile.push(leer); aendere('training_teile', x, { minuten: 0 }); l.forEach((y, i) => { if (y.pos !== i + 1) aendere('training_teile', y, { pos: i + 1 }); }); merken(); return true;
+}
+
 /* Das Bild mit den Gruppen nebeneinander und den Goalies als Balken daneben. */
 function gruppenBild(id) {
   const G = gruppenPlan(id); if (!G) return null;
@@ -116,18 +124,23 @@ function gruppenWahl(id, neu) {
 /* Ablauf wechseln. Geplante Übungen wandern in den passenden Teil. Was keinen Platz hat, steht in «verloren». */
 const AUCH = { eb: ['ei', 'p1', 'vi', 'p2', 'p3'], ei: ['eb', 'p1', 'p2'], p1: ['eb', 'ei', 'p2'], p2: ['ei', 'eb', 'fs'], p3: ['vi'], vi: ['p3', 'eb'], sl: ['h1', 'h2', 'zb', 'sb'], h1: ['sl', 'sb', 'zb'], h2: ['zb', 'sp', 'sb', 'sl', 'vi'], sb: ['h1', 'h2', 'sp', 'sl'], zb: ['h2', 'sl', 'p3', 'vi'], sp: ['sb', 'sp', 'h2', 'h1', 'p2'] };
 const hatInhalt = x => !!(x.uebung_id || x.titel && !vonSelbst.has(x.titel) || x.notiz || x.material || x.organisation !== null || x.beschreibung !== null || x.coaching !== null || x.variationen !== null);
-function ablaufPlan(id, key) {
-  const alt = schritte(id).map(s => s.filter(x => hatInhalt(x) && !(['tr', 'fv'].includes(x.block) && istSkill(uebungVon(x))))).filter(s => s.length), frei = new Set(alt), neu = ablaufTeile(id, key), nimmt = new Map();
-  const passend = (s, block) => s[0].block === block;
+/* Ordnet die Schritte eines Trainings den Schritten eines andern Ablaufs zu. */
+function zuordnen(neu, alt) {
+  const frei = new Set(alt), nimmt = new Map(), passend = (s, block) => s[0].block === block;
   /* Gleiche Teile zuerst und von hinten: Das letzte Spiel bleibt das letzte Spiel. */
   for (const s of [...neu].reverse()) { const a = [...alt].reverse().find(a => frei.has(a) && passend(a, s[0].block)); if (a) { frei.delete(a); nimmt.set(s, a); } }
   /* Dann das Ähnlichste: zuerst überall die erste Wahl, danach die zweite. */
   for (let wahl = 0; wahl < 5; wahl++) for (const s of neu) { const block = !nimmt.has(s) && AUCH[s[0].block]?.[wahl], a = block && alt.find(a => frei.has(a) && passend(a, block)); if (a) { frei.delete(a); nimmt.set(s, a); } }
+  return { nimmt, frei };
+}
+function ablaufPlan(id, key) {
+  const alt = schritte(id).map(s => s.filter(x => hatInhalt(x) && !(['tr', 'fv'].includes(x.block) && istSkill(uebungVon(x))))).filter(s => s.length), neu = ablaufTeile(id, key), { nimmt, frei } = zuordnen(neu, alt);
   return { neu, nimmt, verloren: [...[...frei].flat().filter(x => x.uebung_id || x.titel || x.notiz), ...teileVon(id).filter(x => !teileSichtbar(id).includes(x) && hatInhalt(x))], behalten: new Set([...nimmt.values()].flat()) };
 }
+/* Was nebenher läuft (0 Minuten, zum Beispiel die Big 4), bleibt nebenher. Fehlt die Übung davor, steht dort wieder ein leerer Teil. */
 async function ablaufWechseln(id, key) {
   const t = trainingVon(id), vorher = vorVon(id), { neu, nimmt, behalten } = ablaufPlan(id, key), dazu = [], liste = [], alte = teileVon(id).filter(x => !behalten.has(x));
-  for (const s of neu) { const a = nimmt.get(s) || [], rest = s.slice(1); a.forEach((x, i) => liste.push([x, { block: x.block === 'go' ? 'go' : s[0].block, minuten: i ? 0 : s[0].minuten }])); for (const x of a.length ? rest : s) { liste.push([x, {}]); dazu.push(x); } }
+  for (const s of neu) { const a = nimmt.get(s) || [], nebenher = a.length > 0 && !a[0].minuten; if (nebenher) { liste.push([s[0], {}]); dazu.push(s[0]); } a.forEach((x, i) => liste.push([x, { block: x.block === 'go' ? 'go' : s[0].block, minuten: i || nebenher ? 0 : s[0].minuten }])); for (const x of a.length ? s.slice(1) : s) { liste.push([x, {}]); dazu.push(x); } }
   liste.forEach(([x, f], i) => { f.pos = i + 1; if (dazu.includes(x)) x.pos = i + 1; });
   if (dazu.length) { const { error } = await db.from('training_teile').insert(dazu); if (error) return fehlertext(error); }
   if (alte.length) {

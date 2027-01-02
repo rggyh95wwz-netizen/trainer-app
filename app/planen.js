@@ -78,26 +78,25 @@ function vorschlaege(id) {
   return liste;
 }
 
-function setzeUebung(x, uebungId, titel = passendeVariante(bib.nachId.get(uebungId), trainingVon(x.training_id).anzahl)?.titel || '') {
-  standMerken(x.training_id);
-  aendere('training_teile', x, { uebung_id: uebungId, titel, organisation: null, beschreibung: null, coaching: null, variationen: null });
-}
+const uebungEinsetzen = (x, uebungId, titel = passendeVariante(bib.nachId.get(uebungId), trainingVon(x.training_id).anzahl)?.titel || '') => aendere('training_teile', x, { uebung_id: uebungId, titel, organisation: null, beschreibung: null, coaching: null, variationen: null });
+function setzeUebung(x, uebungId, titel) { standMerken(x.training_id); uebungEinsetzen(x, uebungId, titel); }
 /* Übung für einen Teil auswählen: Liste, dann Ansicht mit «Diese Übung nehmen». */
 function planenOderWaehlen(id, teilId, uebungId) {
   const x = teilId && bib.roh.teile.find(y => y.id === teilId && y.training_id === id);
   if (!x || !darfAendern() || !meins(trainingVon(id))) return planen(id);
-  bauFuer(id).an = teilId;
+  if (!uebungId || uebungId === x.uebung_id) bauFuer(id).an = teilId;
   const liste = `#planen/${id}/${teilId}`; if (passtTeil !== x) passendWaehlen(x);
   if (!uebungId) return breit.matches ? planen(id) : listeZeigen({ zurueck: `#planen/${id}`, wohin: `${liste}/` });
   if (uebungId === x.uebung_id) return uebungZeigen(uebungId, { zurueck: `#planen/${id}`, name: 'Training', titel: x.titel });
-  uebungZeigen(uebungId, { zurueck: liste, personen: trainingVon(id).anzahl, nehmen: titel => { setzeUebung(x, uebungId, titel); filter = { ...LEER }; location.hash = `planen/${id}`; } });
+  const b = bauFuer(id), vomBlatt = b.blatt === teilId;
+  uebungZeigen(uebungId, { zurueck: vomBlatt ? `#planen/${id}` : liste, name: vomBlatt ? 'Training' : undefined, personen: trainingVon(id).anzahl, nehmen: titel => { setzeUebung(x, uebungId, titel); b.blatt = b.an = null; b.neu = new Set([teilId]); b.text = ''; filter = { ...LEER }; location.hash = `planen/${id}`; } });
 }
 
 const zahl = (feld, von, bis) => { const n = parseInt(feld.value, 10); return Number.isNaN(n) ? null : Math.min(bis, Math.max(von, n)); };
 const beschriftet = (id, text, feld) => { feld.id = id; return el('div', {}, el('label', { for: id }, text), feld); };
 
-/* Was, wann, mit wem. Zugeklappt, sobald das Training ein Thema hat. */
-function angaben(t, danach) {
+/* Zuerst wer da ist, dann Gruppen und Ablauf, dann Thema und Ziele. */
+function angaben(t, danach, mitte) {
   const eingabe = (name, art, mehr = {}) => { const f = el('input', { type: art, ...mehr }); f.value = (art === 'time' ? t[name]?.slice(0, 5) : t[name]) ?? ''; return f; };
   const setze = felder => { aendere('trainings', t, felder); danach(); };
   const datum = eingabe('datum', 'date', { onchange: () => { if (datum.value) { setze({ datum: datum.value }); zuTag(datum.value); } else datum.value = t.datum; } });
@@ -109,51 +108,80 @@ function angaben(t, danach) {
   const fokus = el('div', { class: 'viere', role: 'group', 'aria-label': 'Fokus' }, ...Object.entries(FOKUS).map(([k, n]) => el('button', { type: 'button', class: 'wahl', 'aria-pressed': String(t.fokus.includes(k)), onclick: e => {
     setze({ fokus: t.fokus.includes(k) ? t.fokus.filter(f => f !== k) : [...t.fokus, k] }); e.target.setAttribute('aria-pressed', String(t.fokus.includes(k)));
   } }, n)));
-  return el('details', { class: 'kasten angaben', open: !t.titel }, el('summary', {}, 'Thema, Datum und Ziele'), el('div', { class: 'felder' }, beschriftet('p-titel', t.vorlage ? 'Titel' : 'Thema', titel),
+  return el('div', { class: 'felder' },
+    t.vorlage ? beschriftet('p-titel', 'Titel', titel) : teamWahl(t, danach),
     t.vorlage ? null : el('div', { class: 'paar' }, beschriftet('p-datum', 'Datum', datum), beschriftet('p-beginn', 'Beginn', beginn)),
-    t.vorlage ? null : teamWahl(t, danach),
-    el('div', { class: 'paar' }, beschriftet('p-minuten', 'Dauer in Minuten', ziel), beschriftet('p-anzahl', 'Anzahl Personen', anzahl)), anmeldungPlan(t, anzahl, n => setze({ anzahl: n })),
-    el('div', {}, el('span', { class: 'beschriftung' }, 'Fokus'), fokus), beschriftet('p-ziele', 'Lernziele', ziele)));
+    el('div', { class: 'paar' }, beschriftet('p-anzahl', 'Anzahl Personen', anzahl), beschriftet('p-minuten', 'Dauer in Minuten', ziel)), anmeldungPlan(t, anzahl, n => setze({ anzahl: n })), mitte,
+    t.vorlage ? null : beschriftet('p-titel', 'Thema', titel), el('div', {}, el('span', { class: 'beschriftung' }, 'Fokus'), fokus), beschriftet('p-ziele', 'Lernziele', ziele));
+}
+
+/* «FF11 · 16 Kinder · 2 Trainer · 17:15» */
+function werText(t) {
+  const a = anmeldungZu(t), n = t.anzahl || kommenSicher(a), kinder = alterVon(t) && alterVon(t) <= 11, stab = gruppenPlan(t.id) ? gruppenPlan(t.id).stab : a?.staff, b = beginnMinuten(t);
+  return [t.vorlage ? t.code : teamName(t) || 'Team fehlt', n ? `${n} ${kinder ? 'Kinder' : 'Personen'}` : t.vorlage ? '' : 'Anzahl fehlt', stab ? `${stab} Trainer` : '', b === null ? '' : uhr(b)].filter(Boolean).join(' · ');
 }
 
 const angeglichen = new Set();
+/* Das Training auf einem Blatt. Am Handy eine Liste, am Computer eine Tabelle mit den letzten Trainings und den passenden Übungen daneben. */
 function planen(id) {
   const t = trainingVon(id);
   if (!t || !meins(t)) return zeige(kopf('Training', '#', 'Trainings'), el('p', {}, 'Dieses Training gibt es nicht mehr.'));
   if (!darfAendern()) return zeige(kopf('Training', `#training/${id}`, 'Training'), el('p', {}, 'Ohne Netz kannst du das Training nur ansehen.'));
+  const b = bauFuer(id);
   /* Einmal angleichen, dann neu zeichnen. Geht es nicht, bleibt das Training, wie es ist. */
-  if (altesFreiesSpiel(id) && !angeglichen.has(id)) { angeglichen.add(id); uebungenAngleichen(id).then(f => { if (!f && location.hash === `#planen/${id}`) planen(id); }); }
-  const b = bauFuer(id), gross = breit.matches && bib.uebungen.length > 0;
-  if (gross && !teileVon(id).some(x => x.id === b.an)) b.an = (teileVon(id).find(x => !teilTitel(x)) || teileVon(id)[0])?.id || null;
+  if ((altesFreiesSpiel(id) || big4Vorne(id)) && !angeglichen.has(id)) {
+    angeglichen.add(id); (async () => {
+      const f = altesFreiesSpiel(id) ? await uebungenAngleichen(id) : '', big = await big4Ordnen(id);
+      if (big) { b.text = 'Die Big 4 laufen wieder neben dem Aufwärmen. Die Übung zum Aufwärmen fehlt noch.'; b.alt = []; } if ((!f || big) && location.hash === `#planen/${id}`) planen(id);
+    })();
+  }
+  const gross = breit.matches && bib.uebungen.length > 0;
+  if (gross && !teileVon(id).some(x => x.id === b.an)) b.an = (teileVon(id).find(fehlt) || zuPlanen(id)[0] || teileVon(id)[0])?.id || null;
   const oben = kopf('', t.vorlage ? `#training/${id}` : '#', t.vorlage ? 'Vorlage' : 'Trainings'), titel = oben.querySelector('h1');
-  const total = el('p', { class: 'total', role: 'status' }), teile = el('div', { class: 'zeitachse' }), kurz = el('div', { class: 'vorschlaege' }), sagt = el('p', { class: 'sagt', role: 'status' });
-  const status = el('p', { role: 'status', class: 'meldung' }), wohin = el('p', { class: 'mittel', role: 'status' });
-  const naechsterOffen = () => teileVon(id).find(x => !teilTitel(x) && x.minuten);
+  const total = el('p', { class: 'total', role: 'status' }), teile = gross ? el('tbody') : el('div', { class: 'zeitachse' }), kurz = el('div', { class: 'vorschlaege' }), sagt = el('p', { class: 'sagt', role: 'status' }), zurueck = el('div', { class: 'vorschlaege' });
+  const status = el('p', { role: 'status', class: 'meldung' }), stand = el('div', { class: 'stand', role: 'status' }), fuss = el('div', { class: 'reihe' });
+  let karte = zuletztKarte(t);
 
   const ordnen = liste => { liste.forEach((x, i) => { if (x.pos !== i + 1) aendere('training_teile', x, { pos: i + 1 }); }); };
-  const knopfIn = (x, k) => teile.querySelector(`[data-teil="${x.id}"] [data-k="${k}"]`);
+  const zeileVon = x => teile.querySelector(`[data-teil="${x.id}"]`), knopfIn = (x, k) => (gross && k !== 'kopf' ? werkbank : zeileVon(x))?.querySelector(`[data-k="${k}"]`);
+  const ansKopf = x => { const k = knopfIn(x, 'kopf'); k?.focus({ preventScroll: true }); k?.scrollIntoView({ block: 'nearest' }); };
   const schieben = (x, um) => {
     const sicht = teileSichtbar(id), y = sicht[sicht.indexOf(x) + um], l = teileVon(id), i = l.indexOf(x), j = l.indexOf(y); if (!y) return;
-    standMerken(id); [l[i], l[j]] = [l[j], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter').focus({ preventScroll: true });
+    standMerken(id); [l[i], l[j]] = [l[j], l[i]]; ordnen(l); b.neu = new Set(); b.text = ''; malen(); knopfIn(x, um < 0 ? 'hoch' : 'runter')?.focus({ preventScroll: true });
   };
   const waehle = x => { b.an = x.id; passendWaehlen(x); };
+  const eingesetzt = x => { b.neu = new Set([x.id]); b.text = ''; b.gefuellt = null; };
+  /* Handy: Auswahl als Blatt darüber. Passt nichts aus der Sammlung, öffnet sich die ganze Liste. */
+  const auswaehlen = x => {
+    if (gross) { waehle(x); feld.setze({}); malen(); return; }
+    if (!passende(x).some(z => z.u.id !== x.uebung_id)) { waehle(x); plaetze.delete(`#planen/${id}/${x.id}`); location.hash = `planen/${id}/${x.id}`; return; }
+    b.blatt = x.id; auswahlBlatt(x, { nehmen: u => { setzeUebung(x, u); eingesetzt(x); b.an = null; malen(); ansKopf(x); }, anpassen: () => { b.an = b.anpassen = x.id; malen(); ansKopf(x); }, zu: () => { b.blatt = null; ansKopf(x); } });
+  };
+  const fuellen = (liste, gezeigt) => {
+    standMerken(id); const voll = lueckenFuellen(id, liste, gezeigt), rest = zuPlanen(id).filter(fehlt).length; if (!voll.length) { b.alt.pop(); b.text = 'Dafür gibt es in der Sammlung nichts Passendes.'; return malen(); }
+    b.gefuellt = { teile: voll.map(x => x.id), gezeigt }; b.neu = new Set(b.gefuellt.teile); b.text = `${voll.length === 1 ? '1 Übung' : `${voll.length} Übungen`} eingesetzt.${rest ? ` Für ${rest} ${rest === 1 ? 'Teil' : 'Teile'} gibt es nichts Passendes.` : ''}`; if (!gross) b.an = null; malen();
+  };
 
   /* Nur Zahlen und Texte, damit man beim Tippen nichts verliert. */
   function auffrischenTexte() {
-    const l = teileVon(id), z = zeiten(l), m = summe(id), beginn = beginnMinuten(t);
-    titel.textContent = t.titel || (t.vorlage ? 'Vorlage bearbeiten' : 'Neues Training');
+    const l = teileVon(id), z = zeiten(l), m = summe(id), beginn = beginnMinuten(t), alle = zuPlanen(id), offene = alle.filter(fehlt);
+    titel.textContent = t.vorlage ? t.titel || 'Vorlage bearbeiten' : datumLang(t.datum);
+    wer.textContent = werText(t); was.textContent = [t.vorlage ? '' : t.titel, ABLAEUFE[ablaufVon(id)]?.name || 'Eigener Ablauf'].filter(Boolean).join(' · ');
     l.forEach((x, i) => {
-      const zeile = teile.querySelector(`[data-teil="${x.id}"]`); if (!zeile) return;
-      zeile.querySelector('.von').textContent = !x.minuten ? 'dazu' : beginn === null ? `${z[i].von}′` : uhr(beginn + z[i].von);
-      zeile.querySelector('.dauer').textContent = x.minuten ? `${x.minuten}′` : ''; zeile.querySelector('.teilkopf').style.minHeight = `${Math.max(x.block === 'we' ? 44 : 52, Math.min(x.minuten, 45) * 3.6)}px`;
-      const name = zeile.querySelector('.name'); name.textContent = teilTitel(x) || 'Übung wählen'; name.classList.toggle('offen', !teilTitel(x));
+      const zeile = zeileVon(x); if (!zeile) return;
+      zeile.querySelector('.von').textContent = !x.minuten ? '' : beginn === null ? `${z[i].von}′` : uhr(beginn + z[i].von);
+      zeile.querySelector('.dauer').textContent = x.minuten ? `${x.minuten}′` : 'dazu';
+      const name = zeile.querySelector('.name'); name.textContent = teilTitel(x) || (fehlt(x) ? 'Übung fehlt' : 'Noch offen');
+      if (!fehlt(x)) zeile.querySelector('.fehlt')?.classList.remove('fehlt');
     });
-    total.textContent = [`${m} von ${t.minuten} Minuten${m > t.minuten ? `, ${m - t.minuten} zu viel` : ''}`, t.vorlage ? '' : datumKurz(t.datum), teamName(t), t.anzahl ? `${t.anzahl} Personen` : ''].filter(Boolean).join(' · ');
-    total.classList.toggle('meldung', m > t.minuten);
+    stand.replaceChildren(...[el('strong', { class: 'name' }, !alle.length ? 'Noch keine Teile' : offene.length ? `${alle.length - offene.length} von ${alle.length} geplant` : 'Alles geplant'),
+      el('span', { class: 'striche', 'aria-hidden': 'true' }, ...alle.map(x => el('span', { class: fehlt(x) ? '' : 'da' }))), offene.length ? el('span', { class: 'offen' }, `Es fehlt: ${offene.map(x => teilName(x, true)).join(', ')}`) : null].filter(Boolean));
+    total.textContent = `${m} von ${t.minuten} Minuten${m > t.minuten ? `, ${m - t.minuten} zu viel` : ''}`; total.classList.toggle('meldung', m > t.minuten);
     sagt.textContent = b.text; sagt.hidden = !b.text;
-    kurz.replaceChildren(...(b.alt.length ? [el('button', { type: 'button', class: 'chip', onclick: () => { standZurueck(id); angabenStimmen(); malen(); (kurz.firstChild || teile.querySelector('button'))?.focus({ preventScroll: true }); } }, icon('zurueck'), 'Rückgängig')] : []),
-      ...vorschlaege(id).map(([name, tun]) => el('button', { type: 'button', class: 'chip', onclick: () => { tun(); angabenStimmen(); malen(); kurz.firstChild.focus({ preventScroll: true }); } }, name)));
-    const an = l.find(x => x.id === b.an); if (gross) wohin.replaceChildren(...(an ? ['Klick auf eine Übung setzt sie bei ', el('strong', {}, blockName(an)), ' ein.'] : ['Wähle rechts zuerst einen Teil.']));
+    const undo = !b.alt.length ? null : el('button', { type: 'button', class: 'chip', onclick: () => { standZurueck(id); b.gefuellt = null; angabenStimmen(); malen(); (zurueck.firstChild || teile.querySelector('button'))?.focus({ preventScroll: true }); } }, icon('zurueck'), 'Rückgängig');
+    const andere = !b.gefuellt ? null : el('button', { type: 'button', class: 'chip', onclick: () => { fuellen(b.gefuellt.teile.map(k => l.find(x => x.id === k)).filter(Boolean), b.gefuellt.gezeigt); zurueck.lastChild.focus({ preventScroll: true }); } }, 'Andere Vorschläge');
+    zurueck.replaceChildren(...[undo, andere].filter(Boolean));
+    kurz.replaceChildren(...vorschlaege(id).map(([name, tun]) => el('button', { type: 'button', class: 'chip', onclick: () => { tun(); angabenStimmen(); malen(); zurueck.firstChild.focus({ preventScroll: true }); } }, name)));
   }
   function werkzeug(x) {
     const u = uebungVon(x), n = x.id;
@@ -165,7 +193,7 @@ function planen(id) {
     const text = (feld, eigen) => { const f = el('textarea', { rows: 3, maxlength: feld === 'material' ? 2000 : 8000, oninput: () => aendere('training_teile', x, { [feld]: eigen || f.value !== (u?.[feld] ?? '') ? f.value : null }) }); f.value = eigen ? x[feld] : teilText(x, feld); return f; };
     return el('div', { class: 'werkzeug' },
       el('div', { class: 'reihe' }, k('minus', 'Eine Minute weniger', min(-1)), k('plus', 'Eine Minute mehr', min(1)), k('hoch', 'Nach oben', () => schieben(x, -1)), k('runter', 'Nach unten', () => schieben(x, 1)),
-        gross ? null : el('button', { type: 'button', class: 'tauschen', onclick: () => { waehle(x); plaetze.delete(`#planen/${id}/${n}`); location.hash = `planen/${id}/${n}`; } }, u ? 'Tauschen' : 'Übung wählen')),
+        gross ? null : el('button', { type: 'button', class: 'tauschen', onclick: () => auswaehlen(x) }, u ? 'Tauschen' : 'Übung wählen')),
       x.uebung_id && !u ? el('p', { class: 'leise' }, 'Diese Übung ist nicht mehr freigegeben.') : null,
       variantenFeld(u, varianteVon(u, x.titel), v => { standMerken(id); aendere('training_teile', x, { titel: v.titel }); malen(); }),
       el('details', { open: b.anpassen === n, ontoggle: e => { if (e.target.open) b.anpassen = n; else if (b.anpassen === n) b.anpassen = null; } }, el('summary', {}, 'Anpassen'),
@@ -178,42 +206,76 @@ function planen(id) {
           offen.delete(`training_teile/${n}`);
           const { error } = await db.from('training_teile').delete().eq('id', n);
           if (error) { status.textContent = fehlertext(error); return; }
-          bib.roh.teile = bib.roh.teile.filter(y => y !== x); b.an = null; b.alt = []; b.text = ''; ordnen(teileVon(id)); merken(); malen();
+          bib.roh.teile = bib.roh.teile.filter(y => y !== x); b.an = null; b.alt = []; b.text = ''; ordnen(teileVon(id)); merken(); if (gross) planen(id); else malen();
         })));
   }
-  function teilZeile(x) {
-    const an = b.an === x.id;
-    return el('div', { class: 'zeitzeile', 'data-teil': x.id }, el('span', { class: 'von' }),
-      el('div', { class: `teil ${bereichKlasse(x)}${an ? ' an' : ''}${b.neu.has(x.id) ? ' neu' : ''}` },
-        el('button', { type: 'button', class: 'teilkopf', 'data-k': 'kopf', 'aria-expanded': String(an), onclick: () => {
-          if (an) b.an = null; else if (gross) { waehle(x); feld.setze({}); } else b.an = x.id;
-          malen(); knopfIn(x, 'kopf').focus({ preventScroll: true });
-        } }, el('span', {}, el('span', { class: 'leise' }, blockName(x)), el('strong', { class: 'name' })), el('strong', { class: 'dauer' })),
-        an ? werkzeug(x) : null));
+  /* Ein Teil als Knopf: Skizze, Name, wann zuletzt, Dauer. Ohne Übung gestrichelt. */
+  function teilKnopf(x) {
+    const an = b.an === x.id, u = uebungVon(x), leer = fehlt(x), schmal = !zaehlt(x);
+    return el('button', { type: 'button', class: 'teilkopf', 'data-k': 'kopf', ...(gross ? { 'aria-pressed': String(an) } : leer ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(an) }), onclick: () => {
+      if (gross) { waehle(x); feld.setze({}); } else if (leer) return auswaehlen(x); else b.an = an ? null : x.id;
+      malen(); ansKopf(x);
+    } }, schmal || gross ? null : leer ? el('span', { class: 'mini plusfeld', 'aria-hidden': 'true' }, icon('plus')) : mini(uebungImTeil(x)),
+    el('span', { class: 'mitte-text' }, el('span', { class: 'leise' }, teilName(x)), el('strong', { class: 'name' }), u && x.minuten ? vorMarke(karte.get(u.id)) : null), el('strong', { class: 'dauer' }));
   }
-  function malen() { teile.replaceChildren(...teileSichtbar(id).map(teilZeile)); auffrischenTexte(); }
+  const klassen = x => `teil ${teilFarbe(x)}${zaehlt(x) ? '' : ' schmal'}${fehlt(x) ? ' fehlt' : ''}${b.an === x.id ? ' an' : ''}${b.neu.has(x.id) ? ' neu' : ''}`;
+  const teilZeile = x => el('div', { class: 'zeitzeile', 'data-teil': x.id }, el('span', { class: 'von' }), el('div', { class: klassen(x) }, teilKnopf(x), b.an === x.id ? werkzeug(x) : null));
+  /* Ab drei Übungen nebenher (Big 4) genügt eine Zeile zum Aufklappen. */
+  function gebuendelt(liste, zeile) {
+    const aus = []; for (let i = 0; i < liste.length;) {
+      let j = i; while (j < liste.length && !liste[j].minuten && liste[j].block !== 'go') j++;
+      const g = liste.slice(i, j), k = g[0]?.id; if (g.length < 3) { const n = Math.max(1, g.length); aus.push(...liste.slice(i, i + n).map(zeile)); i += n; continue; }
+      const auf = b.bund === k || g.some(x => x.id === b.an), big = g.every(x => x.uebung_id?.startsWith('B4-'));
+      const knopf = el('button', { type: 'button', class: 'teilkopf', 'data-k': 'bund', 'aria-expanded': String(auf), onclick: () => { b.bund = auf ? null : k; if (auf && !gross) b.an = null; malen(); teile.querySelector('[data-k="bund"]')?.focus({ preventScroll: true }); } }, el('span', { class: 'mitte-text' }, el('strong', {}, big ? 'Big 4' : 'Nebenher'), el('span', { class: 'leise' }, `${g.length} Übungen`)), el('strong', { class: 'dauer' }, auf ? 'zu' : 'zeigen'));
+      aus.push(gross ? el('tr', {}, el('td'), ...rueck.spalten.map(() => el('td')), el('td', { class: 'jetzt' }, el('div', { class: 'teil ei schmal' }, knopf))) : el('div', { class: 'zeitzeile' }, el('span', { class: 'von' }), el('div', { class: 'teil ei schmal' }, knopf)), ...(auf ? g.map(zeile) : [])); i = j;
+    }
+    return aus;
+  }
+  let rueck = { spalten: [], oft: [] };
+  const werkbank = el('section', { class: 'kasten werkbank', 'aria-label': 'Teil anpassen' }), legende = el('p', { class: 'leise legende' }), tabelle = el('table', { class: 'rueckblick' }), zeilenkopf = el('thead');
+  const tabellenZeile = x => el('tr', { class: 'zeitzeile', 'data-teil': x.id }, el('th', { scope: 'row' }, zaehlt(x) ? el('strong', {}, teilName(x)) : null, el('span', { class: 'von' })),
+    ...rueck.spalten.map(s => { const a = s.von.get(x.id), k = a && teilTitel(a), oft = k && rueck.oft.some(([n]) => n === k); return el('td', { class: a ? oft ? 'war oft' : 'war' : null }, k || null); }), el('td', { class: 'jetzt' }, el('div', { class: klassen(x) }, teilKnopf(x))));
+  function malen() {
+    karte = zuletztKarte(t); const sicht = teileSichtbar(id);
+    if (gross) {
+      rueck = rueckblickDaten(id); const x = sicht.find(y => y.id === b.an);
+      zeilenkopf.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Teil'), ...rueck.spalten.map(s => el('th', { scope: 'col' }, el('a', { href: `#training/${s.t.id}` }, new Date(`${s.t.datum}T12:00`).toLocaleDateString('de-CH', { day: 'numeric', month: 'short' })))), el('th', { scope: 'col', class: 'jetzt' }, t.vorlage ? 'Vorlage' : 'Dieses Training')));
+      legende.replaceChildren(...(rueck.oft.length ? [el('i', { 'aria-hidden': 'true' }), rueck.oft.slice(0, 2).map(([k, n]) => `«${k}» war in ${n} der letzten ${rueck.spalten.length} Trainings dran.`).join(' ')] : [rueck.spalten.length || t.vorlage ? '' : `Noch keine früheren Trainings${teamName(t) ? ` mit ${teamName(t)}` : ''}.`]));
+      werkbank.hidden = !x; if (x) { werkbank.replaceChildren(el('h2', {}, teilName(x)), werkzeug(x)); rechtsTitel.textContent = teilName(x); }
+    }
+    teile.replaceChildren(...gebuendelt(sicht, gross ? tabellenZeile : teilZeile));
+    const offene = sicht.filter(fehlt), fuellbar = offene.some(x => passende(x).length), ziel = t.vorlage ? [`#training/${id}`, 'Fertig'] : gross ? ['#', 'Fertig'] : [`#platz/${id}`, 'Auf den Platz'];
+    fuss.replaceChildren(plus, ...(fuellbar ? [el('button', { type: 'button', class: 'riesig', onclick: () => { fuellen(offene, new Map()); zurueck.lastChild?.focus({ preventScroll: true }); stand.scrollIntoView({ block: 'nearest' }); } }, 'Lücken füllen')] : []), ...(!fuellbar || gross ? [el('a', { class: `knopf riesig${fuellbar ? '' : ' voll'}`, href: ziel[0] }, ziel[1])] : []));
+    auffrischenTexte(); skizzenZeigen([...teile.querySelectorAll('img')]);
+  }
 
-  const angabenFeld = angaben(t, auffrischenTexte), angabenStimmen = () => { for (const f of ['minuten', 'anzahl']) { const e = angabenFeld.querySelector(`#p-${f}`); if (e) e.value = t[f] ?? ''; } };
+  const wer = el('strong', {}), was = el('span', { class: 'leise' });
+  const ablauf = ablaufFeld(id, fokus => { planen(id); $(fokus)?.focus({ preventScroll: true }); });
+  const angabenFeld = el('details', { class: 'kasten angaben wer-feld', id: 'p-angaben', open: b.angabenOffen ?? (!t.vorlage && !t.team_id), ontoggle: e => { if (e.target.isConnected) b.angabenOffen = e.target.open; } }, el('summary', {}, el('span', {}, wer, was), el('span', { class: 'aendern' }, 'Ändern')), angaben(t, () => { karte = zuletztKarte(t); auffrischenTexte(); }, ablauf));
+  const angabenStimmen = () => { for (const f of ['minuten', 'anzahl']) { const e = angabenFeld.querySelector(`#p-${f}`); if (e) e.value = t[f] ?? ''; } };
   const neuerTeil = el('div', { class: 'vorschlaege neuerteil', hidden: true, role: 'group', 'aria-label': 'Neuer Teil' }, ...Object.entries(BLOECKE).map(([k, w]) => el('button', { type: 'button', class: 'chip', onclick: async e => {
     e.target.disabled = true; const x = leererTeil(id, teileVon(id).length + 1, k), { error } = await db.from('training_teile').insert(x);
     e.target.disabled = false; if (error) { status.textContent = fehlertext(error); return; }
     status.textContent = ''; bib.roh.teile.push(x); merken(); neuerTeil.hidden = true; plus.setAttribute('aria-expanded', 'false'); b.alt = []; if (gross) { waehle(x); feld.setze({}); } else b.an = x.id; malen(); knopfIn(x, 'kopf').focus(); knopfIn(x, 'kopf').scrollIntoView({ block: 'center' });
   } }, icon('plus'), w.name)));
   const plus = el('button', { type: 'button', class: 'plus', 'aria-label': 'Teil hinzufügen', 'aria-expanded': 'false', onclick: () => { neuerTeil.hidden = !neuerTeil.hidden; plus.setAttribute('aria-expanded', String(!neuerTeil.hidden)); if (!neuerTeil.hidden) neuerTeil.scrollIntoView({ block: 'nearest' }); } }, icon('plus'));
-  const plan = [oben, total, speicherStatus(), claudeHinweis(t, () => planen(id)), kurz, kurzhilfeFeld(id, () => { angabenStimmen(); malen(); }), sagt, angabenFeld, ablaufFeld(id, fokus => { planen(id); $(fokus)?.focus({ preventScroll: true }); }), teile, status,
-    el('div', { class: 'fuss' }, neuerTeil, el('div', { class: 'reihe' }, plus, t.vorlage || gross ? el('a', { class: 'knopf voll riesig', href: t.vorlage ? `#training/${id}` : '#' }, 'Fertig') : el('a', { class: 'knopf voll riesig', href: `#platz/${id}` }, 'Auf den Platz')))];
+  const wohin = el('p', { class: 'leise' }, 'Ein Klick setzt die Übung ins Training ein.'), rechtsTitel = el('h2', { class: 'gross', 'aria-live': 'polite' }, 'Übungen'); let feld;
+  tabelle.append(zeilenkopf, teile);
+  const plan = [oben, claudeHinweis(t, () => planen(id)), angabenFeld, stand, sagt, zurueck, ...(gross ? [el('div', { class: 'rollen' }, tabelle), legende, werkbank] : [teile]), status,
+    el('section', { class: 'nachher', 'aria-label': 'Zeit und Umbau' }, el('div', { class: 'zeile' }, total, t.vorlage ? null : el('a', { class: 'verweis', href: `#umbau/${id}` }, 'Umbau ansehen')), kurz, kurzhilfeFeld(id, () => { angabenStimmen(); malen(); })),
+    el('div', { class: 'fuss' }, speicherStatus(), neuerTeil, fuss)];
 
-  /* Am Computer: Übungen links, Training rechts. Ein Klick setzt die Übung ein und geht zum nächsten offenen Teil. */
-  let feld;
+  /* Am Computer: links das Blatt mit dem Rückblick, rechts die passenden Übungen. Ein Klick setzt ein und geht zur nächsten Lücke. */
   if (gross) {
     const x0 = teileVon(id).find(x => x.id === b.an); if (x0) waehle(x0);
     feld = uebungsFeld({ nehmen: u => {
       const x = teileVon(id).find(y => y.id === b.an); if (!x) return;
-      setzeUebung(x, u.id); b.neu = new Set([x.id]); b.text = ''; const n = naechsterOffen(); if (n) { waehle(n); feld.setze({}); } malen();
+      setzeUebung(x, u.id); eingesetzt(x); const n = zuPlanen(id).find(fehlt); if (n) { waehle(n); feld.setze({}); } malen();
     } });
-    zeige(el('div', { class: 'zwei' }, el('section', { class: 'links', 'aria-label': 'Übungen' }, el('h2', { class: 'gross' }, 'Übungen'), wohin, feld.node), el('section', { class: 'rechts', 'aria-label': 'Training' }, ...plan)));
+    zeige(el('div', { class: 'zwei' }, el('section', { class: 'links', 'aria-label': 'Training' }, ...plan.filter(Boolean)), el('section', { class: 'rechts', 'aria-label': 'Übungen' }, rechtsTitel, wohin, feld.node)));
   } else zeige(...plan);
   malen();
+  const x = !gross && b.blatt && teileVon(id).find(y => y.id === b.blatt); if (x) auswaehlen(x);
 }
 
 function teamWahl(t, danach) {

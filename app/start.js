@@ -5,7 +5,7 @@ const heuteTag = () => tagText(new Date());
 const zuTag = d => { tag = d && d !== heuteTag() ? d : null; };
 const tagPlus = (s, n) => { const d = new Date(`${s}T12:00`); d.setDate(d.getDate() + n); return tagText(d); };
 const montagVon = s => tagPlus(s, -((new Date(`${s}T12:00`).getDay() + 6) % 7));
-const offeneTeile = id => teileSichtbar(id).filter(x => !teilTitel(x)).length;
+const offeneTeile = id => zuPlanen(id).filter(fehlt).length;
 const bereichKlasse = x => ({ Hauptteil: 'haupt', Ausklang: 'aus' }[BLOECKE[x.block]?.bereich] || 'ein');
 
 function ablaufBalken(id) {
@@ -27,7 +27,7 @@ function nochZuTun(meine) {
   const heute = heuteTag(), kurz = t => [new Date(`${t.datum}T12:00`).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }), t.titel].filter(Boolean).join(', ');
   const liste = [];
   for (const t of meine.filter(t => t.datum >= heute && t.datum <= tagPlus(heute, 14)).sort((a, b) => a.datum.localeCompare(b.datum))) {
-    const n = offeneTeile(t.id); if (n && darfAendern()) liste.push([`#planen/${t.id}`, n === 1 ? '1 Teil ist offen' : `${n} Teile sind offen`, kurz(t)]);
+    const n = offeneTeile(t.id); if (n && darfAendern()) liste.push([`#planen/${t.id}`, n === 1 ? '1 Übung fehlt' : `${n} Übungen fehlen`, kurz(t)]);
   }
   for (const t of meine.filter(t => t.datum < heute && t.datum >= tagPlus(heute, -7) && !t.rueckblick.trim()).sort((a, b) => b.datum.localeCompare(a.datum)))
     if (darfAendern()) liste.push([`#rueckblick/${t.id}`, 'Rückblick schreiben', kurz(t)]);
