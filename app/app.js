@@ -109,7 +109,7 @@ async function start(sitzung) {
 /* Zurück in der App oder wieder am Netz: neu laden, was anderswo geändert wurde. Nicht mitten im Bearbeiten. */
 function auffrischen(sofort) {
   if (!sitzungJetzt || offen.size || laeuft || document.visibilityState !== 'visible' || /^#(planen|erfassen|tafel|umbau)/.test(location.hash) && !bib?.ohneNetz) return;
-  if (sofort || bib?.ohneNetz || Date.now() - geladen > 6e5) { start(sitzungJetzt); navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); }
+  if (sofort || bib?.ohneNetz || Date.now() - geladen > 6e5) start(sitzungJetzt);
 }
 document.addEventListener('visibilitychange', () => auffrischen());
 addEventListener('online', () => auffrischen(true));
@@ -142,17 +142,10 @@ function seite() {
   if (bekannt) SEITEN[bekannt](a, b, c); else startSeite();
   scrollTo(0, /^(uebungen|vorlagen|alle|planen|)$/.test(bekannt) && !c ? plaetze.get(location.hash) || 0 : 0);
 }
-let ortJetzt = location.hash, neueVersion = false;
+let ortJetzt = location.hash;
 addEventListener('scroll', () => { if (bib && ortJetzt === location.hash) plaetze.set(ortJetzt, scrollY); }, { passive: true });
-addEventListener('hashchange', async () => { seite(); ortJetzt = location.hash; if (neueVersion && (!offen.size || await speichereAlles())) location.reload(); });
+addEventListener('hashchange', () => { seite(); ortJetzt = location.hash; });
 history.scrollRestoration = 'manual';
-
-if ('serviceWorker' in navigator) {
-  const hatte = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  /* Neue Version: sofort übernehmen, aber nie mitten im Planen oder auf dem Platz. */
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hatte) return; if (/^#(planen|erfassen|tafel|umbau|platz|mehr)/.test(location.hash) || offen.size) neueVersion = true; else location.reload(); });
-}
 
 let zuletzt;
 if (!db) zeige(el('h1', {}, 'Trainer-App'), el('p', {}, 'Die App ist noch nicht mit der Datenbank verbunden.'));

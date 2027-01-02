@@ -37,6 +37,9 @@ footer { text-align: center; padding: 16px; }
 .ort-platz footer, .ort-planen footer, .ort-einpacken footer, .ort-rueckblick footer, .ort-tafel footer { display: none; }
 #testband, #ohnenetz { margin: 0 -16px; padding: 4px 16px; background: #FDE68A; color: #422006; text-align: center; font-size: .85rem; font-weight: 600; }
 #ohnenetz { background: var(--sanft); color: inherit; }
+#neueversion { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 0 -16px; padding: 6px 16px; background: var(--sanft); font-weight: 600; }
+#neueversion button { margin: 0; width: auto; }
+:is(.ort-platz, .ort-planen, .ort-erfassen, .ort-tafel, .ort-umbau) #neueversion { display: none; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 h1:focus { outline: none; }
@@ -344,7 +347,7 @@ input[type=date], input[type=time] { -webkit-appearance: none; appearance: none;
 .werkbank .viereck { margin-right: 4px; }
 @media print {
   :root, :root[data-thema=dunkel] { --bg: #fff; --fg: #000; --karte: #fff; --leise: #444; color-scheme: light; font-size: 12px; }
-  #testband, #leiste, footer, button, .video, .knopf, .zurueck, .drin .kasten, .kopf .rund { display: none !important; }
+  #testband, #neueversion, #leiste, footer, button, .video, .knopf, .zurueck, .drin .kasten, .kopf .rund { display: none !important; }
   .teile details { border-top: 1px solid #999; border-radius: 0; padding: 0; break-inside: avoid; }
   .skizzen { grid-template-columns: 1fr 1fr; } .skizzen img { max-height: 7cm; object-fit: contain; }
 }
